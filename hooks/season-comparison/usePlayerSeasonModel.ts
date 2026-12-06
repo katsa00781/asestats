@@ -497,8 +497,6 @@ export function usePlayerSeasonModel({
       .reverse();
   }, [lastFiveGames]);
 
-  // A `seasonKosarstatLineupTeam` a refaktor előtt sem volt a függőséglistán (meglévő
-  // exhaustive-deps jelzés); a H34 a viselkedést 1:1 megtartja, a javítás külön döntés.
   const playerAdvancedInsights = useMemo(() => buildPlayerAdvancedInsights({
     selectedPlayer,
     analysis,
@@ -521,6 +519,7 @@ export function usePlayerSeasonModel({
     opponentQualityByTeamKey,
     playerGameStats,
     playerSeasonShotSummary,
+    seasonKosarstatLineupTeam,
     seasonKosarstatParsedClutchGames,
     selectedPlayer,
     selectedPlayerRows,

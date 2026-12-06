@@ -143,6 +143,12 @@ Update this file after every meaningful implementation change.
   narratíva-minta azonos (2 775 → 916 sor). Az F5 lezárva. A `usePregameModel.ts`
   (1 739 sor) nem bomlik tovább (felhasználói döntés, 2026-12-06) – a H34 KÉSZ.
   Részletek: `BACKLOG.md` H34.
+- **H34 utóélet – hiányzó memo-függőség (2026-12-06):** a
+  `hooks/season-comparison/usePlayerSeasonModel.ts` `playerAdvancedInsights`
+  memoja a `seasonKosarstatLineupTeam` változására is újraszámol (eddig a
+  szezonos lineup késői megérkezésekor elavult on/off és páros blokk maradt).
+  Mobilt nem érint. Hátravan (külön döntés): rotációs töréspont szezonos
+  perce, dobás-típusduplikáció a @core-ral.
 - **H35 – KÉSZ (2026-12-06):** a `lib/kosarstat-clutch-context.ts` clutch-parsere
   kiszűri a tábla `CSAPAT` / „Összesen” / „Total” összegsorát (a @core
   `kosarstat-clutch-parse.ts`-ével azonos szűrés). Korábban a clutch pontok /
