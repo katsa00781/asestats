@@ -86,7 +86,12 @@ Update this file after every meaningful implementation change.
   `hooks/season-comparison/useTextReportLoaders.ts` 3 hookjába (a setterekkel
   együtt, felhasználói döntés), bájtra azonosan; az exportok, a tabok és egy
   2025/26-os, AI-szövegekkel bíró minta azonos (12 224 → 11 902 sor). Az F3
-  lezárva. Nyitva: F4, F5. Részletek: `BACKLOG.md` H34.
+  lezárva.
+  F4a (2026-12-06) – a bajnoki előrejelzés modellje (forgatókönyv, what-if és
+  kézi győztes-felülírás state, 2 reset-effekt, 21 memo, 7 handler) a
+  `hooks/season-comparison/useProjectionModel.ts` hookba, bájtra azonosan; az
+  exportok, a 4 tab és az Előrejelzés tab 3 forgatókönyve azonos (11 902 → 11 286
+  sor). Nyitva: F4b–F4e, F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
