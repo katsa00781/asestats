@@ -112,7 +112,14 @@ Update this file after every meaningful implementation change.
   mentés, időbélyeg / ELAVULT segédek, 2 reset-effekt, generáló handlerek) a
   `hooks/season-comparison/useTextReports.ts` hookba, bájtra azonosan; a fő
   összevetés és a 2025/26-os, AI-szövegekkel bíró minta azonos (8 670 → 8 167
-  sor). Az F4 lezárva. Nyitva: F5. Részletek: `BACKLOG.md` H34.
+  sor).
+  F4f (2026-12-06) – a Csapat nézet modellje (csapat-export, dobászónák,
+  hőtérkép, taktikai gyengeségek, csapatelemzés és -forma, szerepkörök,
+  kiegészített elemzés) a `hooks/season-comparison/useTeamAnalysisModel.ts`
+  hookba, a Post-game játékos-trendkártya a `usePostgameModel`-be, a
+  `buildTeamGameMetrics` az új `lib/team-form-metrics.ts`-be (unit teszttel),
+  bájtra azonosan; a 25 fő kimenet azonos (8 167 → 7 538 sor). Az F4 lezárva.
+  Nyitva: F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után

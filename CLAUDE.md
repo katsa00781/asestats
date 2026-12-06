@@ -150,12 +150,13 @@ asestats/
 │   ├── supabase-admin.ts       # getSupabaseAdmin() – service role kliens factory
 │   ├── team-analysis.ts
 │   ├── team-analysis-enrichment.ts # Csapat nézet kiegészítése: forma-, clutch-, dobástérkép-, lineup- és impact-profil, akció-fókusz – nem @core (H34)
+│   ├── team-form-metrics.ts    # Csapatforma: meccsenkénti csapatmutatók (`buildTeamGameMetrics`) és a formaablakok küszöbei – nem @core (H34/F4f)
 │   ├── team-season-export.ts   # Csapat szezon export adatmodellje (egységes meccshalmaz, adatminőség-szűrés)
 │   ├── team-season-export-data.ts # Az export gombnyomásra töltött adatai (negyedek, liga meccs-sorai) + buildTeamSeasonMd
 │   ├── terminology.ts
 │   └── utils.ts                # cn() utility (clsx + tailwind-merge)
 ├── hooks/                      # Kiszervezett adatlekérési hookok
-│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel, usePlayerSeasonModel, useTextReports
+│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel, usePlayerSeasonModel, useTextReports, useTeamAnalysisModel
 │   ├── useGameData.ts
 │   └── useFilterData.ts
 ├── migrations/                 # SQL migrációs fájlok – csak Supabase SQL Editorban futtatni

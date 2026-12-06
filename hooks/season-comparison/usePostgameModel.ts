@@ -14,7 +14,7 @@ import type {
 import { applyRotationSource } from '@/lib/kosarstat-lineup-analysis';
 import type { KosarstatSide } from '@/lib/kosarstat-substitutions';
 import { resolvePlayerNames } from '@/lib/player-name-match';
-import { PLAYER_TREND_MIN_GAMES, buildPlayerTrendRows } from '@/lib/player-trend-rows';
+import { PLAYER_TREND_MIN_GAMES, buildPlayerTrendRows, type PlayerTrendRow } from '@/lib/player-trend-rows';
 import { buildPostgameLineupSides } from '@/lib/postgame-lineup-export';
 import {
   buildTeamBenchmarks as buildPostgameBenchmarks,
@@ -62,7 +62,8 @@ export type UsePostgameModelParams = {
  * reset-effekt, a meccs dobáspontjai és játékosszűrője (érvénytelen szűrőnél visszaálló effekttel), valamint a
  * teljes post-game blokk: referencia-benchmarkok, Kosarstat-kontextus, a riport, lineup-elemzés és -export, döntő
  * tényezők, zóna- és tényező-lenyitás, az Export MD kiegészítői és a megjelenített erősségek / problémák / fókusz.
- * A memók és a függőséglisták az eredetiek; a Reflexió a `postgamePregameXFactorContext`-et kapja a pregame modellből.
+ * A Post-game fül játékos-trend kártyája (USG–TS buborék, trendjátékos és -sorok, a riporthoz igazító effekt) a H34/F4f-ben
+ * került ide. A memók és a függőséglisták az eredetiek; a Reflexió a `postgamePregameXFactorContext`-et kapja a pregame modellből.
  */
 export function usePostgameModel({
   kosarstatClutchImportNote,
@@ -88,6 +89,7 @@ export function usePostgameModel({
   teamGamePlayerRows,
   teamSeasonStats,
 }: UsePostgameModelParams) {
+  const [selectedTrendPlayerId, setSelectedTrendPlayerId] = useState<string>('');
   const [selectedComboSize, setSelectedComboSize] = useState<2 | 3>(2);
   const [selectedComboPlayerA, setSelectedComboPlayerA] = useState('');
   const [selectedComboPlayerB, setSelectedComboPlayerB] = useState('');
@@ -688,7 +690,45 @@ export function usePostgameModel({
     return focus.slice(0, 3);
   }, [kosarstatPostgameContext.nextFocus, kosarstatPostgameContext.problems, nextGameAutoFocus, postgameReport, showKosarstatOnlyPostgame]);
 
+  const playerUsageVsTsData = useMemo(() => {
+    if (!postgameReport?.playerReport?.players) return [] as Array<{ name: string; usagePct: number; tsPct: number; valPer36: number }>;
+    return postgameReport.playerReport.players.map(player => ({
+      name: player.name,
+      usagePct: roundValue(player.usageShare * 100, 1),
+      tsPct: roundValue(player.tsPct, 1),
+      valPer36: roundValue(player.valPer36, 1),
+    }));
+  }, [postgameReport]);
+
+  // A csapat szezonbeli meccsszáma a trendkártya megjelenítéséhez.
+  const teamTrendGameCount = useMemo(
+    () => (resolvedTeamId ? teamGamePlayerRows.get(resolvedTeamId)?.size ?? 0 : 0),
+    [resolvedTeamId, teamGamePlayerRows]
+  );
+
+  const playerTrendSeries = useMemo(() => {
+    if (!resolvedTeamId || !selectedTrendPlayerId) return [] as PlayerTrendRow[];
+    const gamesByTeam = teamGamePlayerRows.get(resolvedTeamId);
+    if (!gamesByTeam) return [] as PlayerTrendRow[];
+    return buildPlayerTrendRows(gamesByTeam, selectedTrendPlayerId, { limit: 8 });
+  }, [resolvedTeamId, selectedTrendPlayerId, teamGamePlayerRows]);
+
+  useEffect(() => {
+    if (!postgameReport?.playerReport?.players?.length) {
+      setSelectedTrendPlayerId('');
+      return;
+    }
+
+    if (postgameReport.playerReport.players.some(player => player.playerId === selectedTrendPlayerId)) return;
+    setSelectedTrendPlayerId(postgameReport.playerReport.players[0].playerId);
+  }, [postgameReport, selectedTrendPlayerId]);
+
   return {
+    selectedTrendPlayerId,
+    setSelectedTrendPlayerId,
+    playerUsageVsTsData,
+    teamTrendGameCount,
+    playerTrendSeries,
     selectedComboSize,
     setSelectedComboSize,
     selectedComboPlayerA,

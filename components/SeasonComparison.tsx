@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { Loader2, Download, ClipboardList, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { playerSeasonToMd, pregameReportToMd, postgameReportToMd } from '@/lib/export-to-md';
-import { buildTeamSeasonMd } from '@/lib/team-season-export-data';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 import type { Props as RechartsLabelProps } from 'recharts/types/component/Label';
@@ -34,13 +33,7 @@ import {
   type PlayerAnalysis,
   type Position,
 } from '@/lib/player-analysis';
-import {
-  analyzeTeamSeason,
-  buildTeamBenchmarks,
-  normalizeTeamStats,
-  type TeamAnalysis,
-  type TeamSeasonStat,
-} from '@/lib/team-analysis';
+import type { TeamSeasonStat } from '@/lib/team-analysis';
 import { useLeagueTeamBoxTotals } from '@/hooks/useLeagueTeamBoxTotals';
 import { useKosarstatPostgame } from '@/hooks/season-comparison/useKosarstatPostgame';
 import { useSeasonKosarstatContext } from '@/hooks/season-comparison/useSeasonKosarstatContext';
@@ -55,8 +48,9 @@ import { useProjectionModel } from '@/hooks/season-comparison/useProjectionModel
 import { usePregameModel } from '@/hooks/season-comparison/usePregameModel';
 import { usePostgameModel } from '@/hooks/season-comparison/usePostgameModel';
 import { usePlayerSeasonModel } from '@/hooks/season-comparison/usePlayerSeasonModel';
+import { useTeamAnalysisModel } from '@/hooks/season-comparison/useTeamAnalysisModel';
 import { useTextReports } from '@/hooks/season-comparison/useTextReports';
-import { PLAYER_TREND_MIN_GAMES, buildPlayerTrendRows, type PlayerTrendRow } from '@/lib/player-trend-rows';
+import { PLAYER_TREND_MIN_GAMES } from '@/lib/player-trend-rows';
 import {
   useGameTextReports,
   usePlayerTextReports,
@@ -71,22 +65,19 @@ import {
 import { parsePostgameSummary } from '@/lib/postgame-report';
 import type { GamePlayerStatRow } from '@/lib/season-comparison-helpers';
 import {
-  clamp01,
   clampPercent,
   formatNullableNumber,
-  average,
   normalizeTeamKey,
   round,
   roundValue,
-  stdDev,
 } from '@/lib/season-comparison-helpers';
 import { LINEUP_MIN_SAMPLE_SECONDS } from '@/lib/postgame-report-builder';
-import { buildEnrichedTeamAnalysis } from '@/lib/team-analysis-enrichment';
+import { TEAM_FORM_ROLLING_WINDOW } from '@/lib/team-form-metrics';
 import {
   IMPACT_MIN_COVERAGE,
   ROLE_MIN_GAMES_FOR_VERDICT,
 } from '@/lib/player-advanced-insights';
-import type { ShotProfileSummary, ShotZoneKey } from '@/lib/shot-profile';
+import type { ShotProfileSummary } from '@/lib/shot-profile';
 import { buildShotProfileSummary, toShotPoints, withShotGames } from '@/lib/shot-profile';
 import {
   buildTeamSeasonStats,
@@ -128,49 +119,6 @@ const SKILL_SCORE_HELPERS_HU: Record<string, string> = {
   rebounding: 'Lepattanótermelés a saját poszt benchmarkjaihoz mérve.',
   defense: 'Boxscore-alapú védőindex: blokk, labdaszerzés, védőlepattanó.',
   efficiency: 'VAL/36 és eFG összesített mutató.',
-};
-
-const RECENT_GAMES_WINDOW = 5;
-const TEAM_FORM_WINDOW = 5;
-const TEAM_FORM_CHART_POINTS = 8;
-const TEAM_FORM_ROLLING_WINDOW = 3;
-const TEAM_FORM_EFG_THRESHOLD = 3;
-const TEAM_FORM_MARGIN_THRESHOLD = 4;
-
-const buildTeamGameMetrics = (rows: GamePlayerStatRow[]) => {
-  const totals = rows.reduce(
-    (acc, row) => {
-      acc.fga2 += (row.close_attempted || 0) + (row.mid_attempted || 0);
-      acc.fgm2 += (row.close_made || 0) + (row.mid_made || 0);
-      acc.fga3 += row.three_attempted || 0;
-      acc.fgm3 += row.three_made || 0;
-      acc.fta += row.free_throw_attempted || 0;
-      acc.tov += row.turnovers || 0;
-      acc.points += row.points || 0;
-      return acc;
-    },
-    { fga2: 0, fgm2: 0, fga3: 0, fgm3: 0, fta: 0, tov: 0, points: 0 }
-  );
-
-  const fga = totals.fga2 + totals.fga3;
-  const fgm = totals.fgm2 + totals.fgm3;
-  const pace = fga + 0.44 * totals.fta + totals.tov;
-  const threePct = totals.fga3 > 0 ? (totals.fgm3 / totals.fga3) * 100 : 0;
-  const turnoverRate = pace > 0 ? totals.tov / pace : 0;
-  const efg = fga > 0 ? ((fgm + 0.5 * totals.fgm3) / fga) * 100 : 0;
-  const tsDenominator = 2 * (fga + 0.44 * totals.fta);
-  const tsPct = tsDenominator > 0 ? (totals.points / tsDenominator) * 100 : 0;
-  const ppp = pace > 0 ? totals.points / pace : 0;
-
-  return {
-    pace,
-    threePct,
-    turnoverRate,
-    efg,
-    tsPct,
-    ppp,
-    points: totals.points,
-  };
 };
 
 const getPositionLabel = (position: Position) => POSITION_LABELS[position] ?? position;
@@ -220,8 +168,6 @@ export function SeasonComparison({
   const [selectedOpponentTeamId, setSelectedOpponentTeamId] = useState('');
   const [selectedGameId, setSelectedGameId] = useState('');
   const [teamNarrativeStyle, setTeamNarrativeStyle] = useState<'fan' | 'coach' | 'scouting'>('fan');
-  const [isExportingTeamSeason, setIsExportingTeamSeason] = useState(false);
-  const [selectedTrendPlayerId, setSelectedTrendPlayerId] = useState<string>('');
   const MIN_PREGAME_GAMES = 4;
   const MIN_PREGAME_GAMES_FLOOR = 2;
   const MIN_RECENT_GAMES_TEAM = 3;
@@ -329,46 +275,6 @@ export function SeasonComparison({
     return seasonPlayers.filter(player => player.isActive !== false);
   }, [seasonPlayers]);
 
-  const exportTeamSeasonMd = async () => {
-    // A games / playerGameStats prop a fejlécben kiválasztott szezon + csapat
-    // adata; ha az Elemzések saját szűrője másra áll, nem keverjük össze őket.
-    if (String(resolvedSeasonId) !== String(currentSeasonId ?? '') || String(resolvedTeamId) !== String(currentTeamId ?? '')) {
-      toast.error('A csapat export a fejlécben kiválasztott szezonra és csapatra készül – állítsd azonosra a két szűrőt.');
-      return;
-    }
-    if (!resolvedSeasonName || isExportingTeamSeason) return;
-    const tName = allTeams.find(t => t.id === resolvedTeamId)?.name;
-    setIsExportingTeamSeason(true);
-    try {
-      const md = await buildTeamSeasonMd({
-        seasonId: resolvedSeasonId,
-        teamId: resolvedTeamId,
-        seasonName: resolvedSeasonName,
-        teamName: tName,
-        teams: allTeams,
-        games,
-        statRows: playerGameStats,
-        players: seasonPlayers.filter(p => String(p.teamId ?? '') === String(resolvedTeamId)),
-        lineups: seasonKosarstatLineupTeam
-          ? { games: seasonKosarstatLineupGames, stints: seasonKosarstatLineupTeam.stints }
-          : undefined,
-      });
-      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `csapat-${(tName ?? 'statisztika').replace(/\s+/g, '-')}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
-      navigator.clipboard.writeText(md).catch(() => null);
-      toast.success('MD exportálva – vágólapra másolva és letöltve');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Az export nem sikerült');
-    } finally {
-      setIsExportingTeamSeason(false);
-    }
-  };
-
   const playerSeasonShotRows = usePlayerSeasonShots({ resolvedSeasonId, selectedPlayerId });
 
   const teamSeasonShotPoints = useMemo(() => toShotPoints(teamSeasonShotRows), [teamSeasonShotRows]);
@@ -399,141 +305,12 @@ export function SeasonComparison({
     return withShotGames(buildShotProfileSummary(opponentAllowedSeasonShotPoints), opponentAllowedSeasonShotRows);
   }, [opponentAllowedSeasonShotPoints, opponentAllowedSeasonShotRows]);
 
-  const teamSeasonShotZoneRows = useMemo(() => {
-    if (!teamSeasonShotSummary) return [] as Array<{ label: string; rate: number; pct: number; attempts: number }>;
-    const total = Math.max(1, teamSeasonShotSummary.attempts);
-    return [
-      { label: 'Gyűrű', rate: (teamSeasonShotSummary.zoneStats.rim.attempts / total) * 100, pct: teamSeasonShotSummary.zoneStats.rim.pct, attempts: teamSeasonShotSummary.zoneStats.rim.attempts },
-      { label: 'Festék', rate: (teamSeasonShotSummary.zoneStats.paint.attempts / total) * 100, pct: teamSeasonShotSummary.zoneStats.paint.pct, attempts: teamSeasonShotSummary.zoneStats.paint.attempts },
-      { label: 'Középtáv', rate: (teamSeasonShotSummary.zoneStats.mid.attempts / total) * 100, pct: teamSeasonShotSummary.zoneStats.mid.pct, attempts: teamSeasonShotSummary.zoneStats.mid.attempts },
-      { label: 'Sarok tripla', rate: (teamSeasonShotSummary.zoneStats.corner3.attempts / total) * 100, pct: teamSeasonShotSummary.zoneStats.corner3.pct, attempts: teamSeasonShotSummary.zoneStats.corner3.attempts },
-      { label: 'Egyéb tripla', rate: (teamSeasonShotSummary.zoneStats.aboveBreak3.attempts / total) * 100, pct: teamSeasonShotSummary.zoneStats.aboveBreak3.pct, attempts: teamSeasonShotSummary.zoneStats.aboveBreak3.attempts },
-    ].map(item => ({
-      ...item,
-      rate: roundValue(item.rate, 1),
-      pct: roundValue(item.pct, 1),
-    }));
-  }, [teamSeasonShotSummary]);
-
   const leagueSeasonShotPoints = useMemo(() => toShotPoints(leagueSeasonShotRows), [leagueSeasonShotRows]);
 
   const leagueSeasonShotSummary = useMemo(() => {
     if (leagueSeasonShotPoints.length === 0) return null;
     return buildShotProfileSummary(leagueSeasonShotPoints);
   }, [leagueSeasonShotPoints]);
-
-  const teamLeagueRelativeZoneRows = useMemo(() => {
-    if (!teamSeasonShotSummary || !leagueSeasonShotSummary) {
-      return [] as Array<{ label: string; rateDelta: number; pctDelta: number }>;
-    }
-
-    const teamTotal = Math.max(1, teamSeasonShotSummary.attempts);
-    const leagueTotal = Math.max(1, leagueSeasonShotSummary.attempts);
-
-    const rows: Array<{ key: ShotZoneKey; label: string }> = [
-      { key: 'rim', label: 'Gyűrű' },
-      { key: 'paint', label: 'Festék' },
-      { key: 'mid', label: 'Középtáv' },
-      { key: 'corner3', label: 'Sarok tripla' },
-      { key: 'aboveBreak3', label: 'Egyéb tripla' },
-    ];
-
-    return rows.map(row => {
-      const teamRate = (teamSeasonShotSummary.zoneStats[row.key].attempts / teamTotal) * 100;
-      const leagueRate = (leagueSeasonShotSummary.zoneStats[row.key].attempts / leagueTotal) * 100;
-      const teamPct = teamSeasonShotSummary.zoneStats[row.key].pct;
-      const leaguePct = leagueSeasonShotSummary.zoneStats[row.key].pct;
-      return {
-        label: row.label,
-        rateDelta: roundValue(teamRate - leagueRate, 1),
-        pctDelta: roundValue(teamPct - leaguePct, 1),
-      };
-    });
-  }, [leagueSeasonShotSummary, teamSeasonShotSummary]);
-
-  const teamSeasonHeatmapRows = useMemo(() => {
-    if (teamSeasonShotZoneRows.length === 0) {
-      return [] as Array<{ label: string; attempts: number; rate: number; pct: number; rateNorm: number; pctNorm: number }>;
-    }
-
-    const maxAttempts = Math.max(...teamSeasonShotZoneRows.map(row => row.attempts), 1);
-    const maxPct = Math.max(...teamSeasonShotZoneRows.map(row => row.pct), 1);
-
-    return teamSeasonShotZoneRows.map(row => ({
-      ...row,
-      rateNorm: row.attempts / maxAttempts,
-      pctNorm: row.pct / maxPct,
-    }));
-  }, [teamSeasonShotZoneRows]);
-
-  const teamTacticalWeaknesses = useMemo(() => {
-    if (!resolvedTeamId || resolvedTeamId === 'all') return [] as string[];
-
-    const teamPlayers = activeSeasonPlayers
-      .filter(player => String(player.teamId ?? '') === String(resolvedTeamId))
-      .filter(player => (player.minutes || 0) > 80 && (player.gamesPlayed || 0) >= 4);
-
-    if (teamPlayers.length === 0) return [] as string[];
-
-    const withDerived = teamPlayers.map(player => {
-      const fga2 = (player.shooting?.close?.attempted || 0) + (player.shooting?.mid?.attempted || 0);
-      const fga3 = player.shooting?.three?.attempted || 0;
-      const fga = fga2 + fga3;
-      const fta = player.shooting?.freeThrow?.attempted || 0;
-      const usageProxy = fga + 0.44 * fta + (player.turnovers || 0);
-      const games = Math.max(player.gamesPlayed || 1, 1);
-      const threePerGame = fga3 / games;
-      return {
-        name: player.name,
-        minutes: player.minutes || 0,
-        usageProxy,
-        threePerGame,
-        rimAttempts: player.shooting?.close?.attempted || 0,
-      };
-    });
-
-    const rotationMinutes = withDerived.reduce((sum, p) => sum + p.minutes, 0);
-    const sortedByUsage = [...withDerived].sort((a, b) => b.usageProxy - a.usageProxy);
-    const primary = sortedByUsage[0];
-    const rimFinisher = [...withDerived].sort((a, b) => b.rimAttempts - a.rimAttempts)[0];
-
-    const lowGravityHighMinute = withDerived
-      .filter(p => p.threePerGame < 1.0 && (rotationMinutes > 0 ? p.minutes / rotationMinutes : 0) >= 0.11)
-      .sort((a, b) => b.minutes - a.minutes);
-
-    const lowGravityPrimaryHandler = sortedByUsage
-      .slice(0, 3)
-      .filter(p => p.threePerGame < 1.0)
-      .sort((a, b) => b.usageProxy - a.usageProxy)[0];
-
-    const insights: string[] = [];
-
-    if (lowGravityPrimaryHandler && rimFinisher && lowGravityPrimaryHandler.name !== rimFinisher.name) {
-      insights.push(
-        `${lowGravityPrimaryHandler.name} alacsony tripla-volumene (${lowGravityPrimaryHandler.threePerGame.toFixed(1)} 3PA/meccs) miatt az ellenfél könnyebben besegíthet ${rimFinisher.name} gyűrű körüli játékára.`
-      );
-    }
-
-    if (lowGravityHighMinute.length >= 2) {
-      const names = lowGravityHighMinute.slice(0, 2).map(p => p.name).join(', ');
-      insights.push(
-        `A rotációban egyszerre több alacsony periméter-gravitációjú játékos van (${names}), ami leszűkítheti a betörési sávokat félpályán.`
-      );
-    }
-
-    if (primary && primary.usageProxy > 0) {
-      const top2 = sortedByUsage.slice(0, 2).reduce((sum, p) => sum + p.usageProxy, 0);
-      const totalUsage = sortedByUsage.reduce((sum, p) => sum + p.usageProxy, 0);
-      const top2Share = totalUsage > 0 ? (top2 / totalUsage) * 100 : 0;
-      if (top2Share >= 44) {
-        insights.push(
-          `A támadó döntéshozatal erősen koncentrált (Top2 usage: ${top2Share.toFixed(1)}%), ezért erősebb nyomásnál nőhet a labdavesztés- és rossz dobáskockázat.`
-        );
-      }
-    }
-
-    return insights.slice(0, 4);
-  }, [activeSeasonPlayers, resolvedTeamId]);
 
   const {
     playerNarratives,
@@ -605,11 +382,6 @@ export function SeasonComparison({
     }));
   }, [activeSeasonPlayers, allTeams, league, leagueGameScores, leagueOpponentBoxes, resolvedSeasonId, rolesByPlayerId, seasonPlayers]);
 
-  const teamBenchmarks = useMemo(() => {
-    if (teamSeasonStats.length === 0) return null;
-    return buildTeamBenchmarks(teamSeasonStats);
-  }, [teamSeasonStats]);
-
   const selectedTeamStats = useMemo(() => {
     if (!resolvedTeamId || resolvedTeamId === 'all') return null;
     const byId = teamSeasonStats.find(team => team.teamId === resolvedTeamId) || null;
@@ -623,16 +395,6 @@ export function SeasonComparison({
     const byName = teamSeasonStats.find(team => team.teamName === selectedTeamName) || null;
     return byName ?? byId;
   }, [allTeams, resolvedTeamId, teamSeasonStats]);
-
-  const normalizedTeamStats = useMemo(() => {
-    if (!selectedTeamStats) return null;
-    return normalizeTeamStats(selectedTeamStats);
-  }, [selectedTeamStats]);
-
-  const teamAnalysis = useMemo<TeamAnalysis | null>(() => {
-    if (!selectedTeamStats || !teamBenchmarks) return null;
-    return analyzeTeamSeason(selectedTeamStats, teamBenchmarks);
-  }, [selectedTeamStats, teamBenchmarks]);
 
   const playerTeamMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -699,360 +461,6 @@ export function SeasonComparison({
     });
     return map;
   }, [playerGameStats, playerTeamMap, resolvedSeasonId]);
-
-  const ownGameIds = useMemo(() => {
-    return new Set(games.map(game => game.id));
-  }, [games]);
-
-  const teamPlayerRowsByGame = useMemo(() => {
-    const map = new Map<string, GamePlayerStatRow[]>();
-    playerGameStats.forEach(row => {
-      if (resolvedSeasonId && String(row.games?.season_id ?? '') !== String(resolvedSeasonId)) return;
-      if (!ownGameIds.has(row.game_id)) return;
-      if (!map.has(row.game_id)) map.set(row.game_id, []);
-      map.get(row.game_id)!.push(row);
-    });
-    return map;
-  }, [ownGameIds, playerGameStats, resolvedSeasonId]);
-
-  const recentGameMetrics = useMemo(() => {
-    if (!resolvedTeamId) return [];
-    const sortedGames = [...games].sort((a, b) => {
-      const aDate = a.date ? new Date(a.date).getTime() : 0;
-      const bDate = b.date ? new Date(b.date).getTime() : 0;
-      return bDate - aDate;
-    });
-    return sortedGames
-      .slice(0, RECENT_GAMES_WINDOW)
-      .map(game => {
-        const rows = teamPlayerRowsByGame.get(game.id) ?? [];
-        if (rows.length === 0) return null;
-        return buildTeamGameMetrics(rows);
-      })
-      .filter((item): item is ReturnType<typeof buildTeamGameMetrics> => Boolean(item));
-  }, [games, resolvedTeamId, teamPlayerRowsByGame]);
-
-  const teamFormSeries = useMemo(() => {
-    if (!resolvedTeamId) return [];
-    const uniqueGamesMap = new Map<string, TeamGame>();
-    games.forEach(game => {
-      uniqueGamesMap.set(game.id, game);
-    });
-    const sortedGames = Array.from(uniqueGamesMap.values()).sort((a, b) => {
-      const aDate = a.date ? new Date(a.date).getTime() : 0;
-      const bDate = b.date ? new Date(b.date).getTime() : 0;
-      return bDate - aDate;
-    });
-
-    return sortedGames.map(game => {
-      const rows = teamPlayerRowsByGame.get(game.id) ?? [];
-      const metrics = rows.length > 0 ? buildTeamGameMetrics(rows) : null;
-      const pointsByTeam = gameTeamPoints.get(game.id);
-      const derivedOurScore = typeof resolvedTeamId === 'string'
-        ? pointsByTeam?.get(resolvedTeamId)
-        : undefined;
-      const ourScore = typeof game.ourScore === 'number' && Number.isFinite(game.ourScore) && game.ourScore > 0
-        ? game.ourScore
-        : typeof derivedOurScore === 'number'
-          ? derivedOurScore
-          : metrics?.points ?? null;
-      let derivedOppScore: number | null = null;
-      if (pointsByTeam && typeof derivedOurScore === 'number') {
-        const totalPoints = Array.from(pointsByTeam.values()).reduce((sum, value) => sum + value, 0);
-        derivedOppScore = totalPoints - derivedOurScore;
-      }
-      const oppScore = typeof game.oppScore === 'number' && Number.isFinite(game.oppScore) && game.oppScore > 0
-        ? game.oppScore
-        : derivedOppScore;
-      const hasScores = typeof ourScore === 'number' && typeof oppScore === 'number';
-      const margin = hasScores ? ourScore - oppScore : 0;
-      const result = game.result
-        ?? (hasScores ? (ourScore >= oppScore ? 'win' : 'loss') : 'loss');
-
-      return {
-        id: game.id,
-        date: game.date,
-        opponent: game.opponent,
-        result,
-        margin,
-        ourScore: typeof ourScore === 'number' ? ourScore : 0,
-        oppScore: typeof oppScore === 'number' ? oppScore : 0,
-        efg: metrics?.efg ?? null,
-        tsPct: metrics?.tsPct ?? null,
-        turnoverRate: metrics?.turnoverRate ?? null,
-        ppp: metrics?.ppp ?? null,
-        pace: metrics?.pace ?? null,
-      };
-    });
-  }, [gameTeamPoints, games, resolvedTeamId, teamPlayerRowsByGame]);
-
-  const teamFormSummary = useMemo(() => {
-    if (!normalizedTeamStats || teamFormSeries.length === 0) return null;
-    const windowGames = teamFormSeries.slice(0, TEAM_FORM_WINDOW);
-    if (windowGames.length === 0) return null;
-    const marginAvg = average(windowGames.map(item => item.margin));
-    const seasonMarginFromGames = teamFormSeries.length > 0
-      ? average(teamFormSeries.map(item => item.margin))
-      : null;
-    const seasonMargin = seasonMarginFromGames ?? (
-      normalizedTeamStats.games > 0
-        ? (normalizedTeamStats.pointsFor - normalizedTeamStats.pointsAgainst) / normalizedTeamStats.games
-        : 0
-    );
-    const marginDelta = roundValue(marginAvg - seasonMargin, 1);
-
-    const efgValues = windowGames
-      .map(item => item.efg)
-      .filter((value): value is number => Number.isFinite(value));
-    const tsValues = windowGames
-      .map(item => item.tsPct)
-      .filter((value): value is number => Number.isFinite(value));
-    const tovValues = windowGames
-      .map(item => item.turnoverRate)
-      .filter((value): value is number => Number.isFinite(value));
-    const recentEfgAvg = efgValues.length > 0 ? roundValue(average(efgValues), 1) : null;
-    const recentTsAvg = tsValues.length > 0 ? roundValue(average(tsValues), 1) : null;
-    const recentTovAvg = tovValues.length > 0 ? roundValue(average(tovValues) * 100, 1) : null;
-    const efgDelta = recentEfgAvg !== null ? roundValue(recentEfgAvg - normalizedTeamStats.efg, 1) : null;
-
-    const efgStd = efgValues.length > 1 ? roundValue(stdDev(efgValues), 1) : 0;
-    const tsStd = tsValues.length > 1 ? roundValue(stdDev(tsValues), 1) : 0;
-    const tovStdPct = tovValues.length > 1 ? roundValue(stdDev(tovValues.map(item => item * 100)), 1) : 0;
-    const marginStd = windowGames.length > 1 ? roundValue(stdDev(windowGames.map(item => item.margin)), 1) : 0;
-    const volatilityIndex = roundValue(
-      clamp01((efgStd / 8) * 0.35 + (tsStd / 8) * 0.25 + (tovStdPct / 5) * 0.2 + (marginStd / 12) * 0.2) * 100,
-      1
-    );
-
-    let status: 'up' | 'down' | 'flat' = 'flat';
-    if (marginDelta >= TEAM_FORM_MARGIN_THRESHOLD || (efgDelta !== null && efgDelta >= TEAM_FORM_EFG_THRESHOLD)) {
-      status = 'up';
-    } else if (marginDelta <= -TEAM_FORM_MARGIN_THRESHOLD || (efgDelta !== null && efgDelta <= -TEAM_FORM_EFG_THRESHOLD)) {
-      status = 'down';
-    }
-
-    const badgeLabel = status === 'up'
-      ? 'Forma javul'
-      : status === 'down'
-        ? 'Forma romlik'
-        : 'Forma stabil';
-    const badgeClass = status === 'up'
-      ? 'bg-positive/15 text-positive border border-positive/30'
-      : status === 'down'
-        ? 'bg-negative/15 text-negative border border-negative/30'
-        : 'bg-surface-2 text-primary border border-border-subtle';
-
-    const descriptionParts = [
-      `Pontkülönbség átlag: ${marginAvg >= 0 ? '+' : ''}${roundValue(marginAvg, 1)} (szezon: ${seasonMargin >= 0 ? '+' : ''}${roundValue(seasonMargin, 1)})`,
-    ];
-    if (recentEfgAvg !== null && efgDelta !== null) {
-      descriptionParts.push(`eFG: ${recentEfgAvg.toFixed(1)}% (${efgDelta >= 0 ? '+' : ''}${efgDelta.toFixed(1)} pp)`);
-    }
-    if (recentTsAvg !== null) {
-      descriptionParts.push(`TS: ${recentTsAvg.toFixed(1)}%`);
-    }
-    if (recentTovAvg !== null) {
-      descriptionParts.push(`TO: ${recentTovAvg.toFixed(1)}%`);
-    }
-
-    return {
-      badgeLabel,
-      badgeClass,
-      description: descriptionParts.join(' • '),
-      windowSize: windowGames.length,
-      seasonMargin: roundValue(seasonMargin, 1),
-      marginAvg: roundValue(marginAvg, 1),
-      marginDelta,
-      seasonEfg: normalizedTeamStats.efg,
-      recentEfgAvg,
-      efgDelta,
-      recentTsAvg,
-      recentTovAvg,
-      efgStd,
-      tsStd,
-      tovStdPct,
-      marginStd,
-      volatilityIndex,
-    };
-  }, [normalizedTeamStats, teamFormSeries]);
-
-  const teamFormChartData = useMemo(() => {
-    return teamFormSeries
-      .slice(0, TEAM_FORM_CHART_POINTS)
-      .reverse()
-      .map(item => {
-        const timestamp = item.date ? new Date(item.date).getTime() : 0;
-        const label = timestamp
-          ? new Date(timestamp).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })
-          : 'Ismeretlen';
-        return {
-          label,
-          margin: roundValue(item.margin, 1),
-          efg: item.efg !== null ? roundValue(item.efg, 1) : null,
-          tsPct: item.tsPct !== null ? roundValue(item.tsPct, 1) : null,
-          turnoverPct: item.turnoverRate !== null ? roundValue(item.turnoverRate * 100, 1) : null,
-          ppp: item.ppp !== null ? roundValue(item.ppp, 3) : null,
-          opponent: item.opponent,
-          result: item.result,
-        };
-      });
-  }, [teamFormSeries]);
-
-  const teamFormVolatilityData = useMemo(() => {
-    const base = teamFormSeries
-      .slice(0, TEAM_FORM_CHART_POINTS)
-      .reverse()
-      .map(item => {
-        const timestamp = item.date ? new Date(item.date).getTime() : 0;
-        const label = timestamp
-          ? new Date(timestamp).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })
-          : 'Ismeretlen';
-        return {
-          label,
-          efg: typeof item.efg === 'number' ? item.efg : null,
-          tsPct: typeof item.tsPct === 'number' ? item.tsPct : null,
-          turnoverPct: typeof item.turnoverRate === 'number' ? item.turnoverRate * 100 : null,
-          ppp: typeof item.ppp === 'number' ? item.ppp : null,
-          margin: item.margin,
-        };
-      });
-
-    if (base.length === 0) return [] as Array<{
-      label: string;
-      rollEfg: number | null;
-      rollTs: number | null;
-      rollTo: number | null;
-      rollPpp: number | null;
-      stdEfg: number | null;
-      stdTs: number | null;
-      stdPpp: number | null;
-      phase: 'Felfelé' | 'Stabil' | 'Hektikus' | 'Lejtmenet';
-      phaseScore: number;
-    }>;
-
-    const seasonPpp = normalizedTeamStats && normalizedTeamStats.pace > 0
-      ? (normalizedTeamStats.pointsFor / Math.max(1, normalizedTeamStats.games)) / normalizedTeamStats.pace
-      : null;
-
-    return base.map((item, index) => {
-      const start = Math.max(0, index - TEAM_FORM_ROLLING_WINDOW + 1);
-      const window = base.slice(start, index + 1);
-
-      const efgValues = window.map(entry => entry.efg).filter((value): value is number => Number.isFinite(value));
-      const tsValues = window.map(entry => entry.tsPct).filter((value): value is number => Number.isFinite(value));
-      const toValues = window.map(entry => entry.turnoverPct).filter((value): value is number => Number.isFinite(value));
-      const pppValues = window.map(entry => entry.ppp).filter((value): value is number => Number.isFinite(value));
-
-      const rollEfg = efgValues.length > 0 ? roundValue(average(efgValues), 1) : null;
-      const rollTs = tsValues.length > 0 ? roundValue(average(tsValues), 1) : null;
-      const rollTo = toValues.length > 0 ? roundValue(average(toValues), 1) : null;
-      const rollPpp = pppValues.length > 0 ? roundValue(average(pppValues), 3) : null;
-
-      const stdEfg = efgValues.length > 1 ? roundValue(stdDev(efgValues), 1) : null;
-      const stdTs = tsValues.length > 1 ? roundValue(stdDev(tsValues), 1) : null;
-      const stdPpp = pppValues.length > 1 ? roundValue(stdDev(pppValues), 3) : null;
-
-      let phase: 'Felfelé' | 'Stabil' | 'Hektikus' | 'Lejtmenet' = 'Stabil';
-      if (
-        (stdEfg !== null && stdEfg >= 5.5)
-        || (stdTs !== null && stdTs >= 4.8)
-        || (stdPpp !== null && stdPpp >= 0.085)
-      ) {
-        phase = 'Hektikus';
-      }
-
-      if (
-        rollEfg !== null
-        && normalizedTeamStats
-        && rollEfg <= normalizedTeamStats.efg - 2.5
-      ) {
-        phase = 'Lejtmenet';
-      }
-
-      if (
-        phase !== 'Lejtmenet'
-        && rollEfg !== null
-        && normalizedTeamStats
-        && rollEfg >= normalizedTeamStats.efg + 2
-        && (seasonPpp === null || (rollPpp !== null && rollPpp >= seasonPpp + 0.035))
-      ) {
-        phase = 'Felfelé';
-      }
-
-      const phaseScore = roundValue(
-        clamp01(
-          (rollEfg !== null && normalizedTeamStats ? (rollEfg - normalizedTeamStats.efg + 10) / 20 : 0.5) * 0.55
-          + (rollPpp !== null && seasonPpp !== null ? (rollPpp - seasonPpp + 0.18) / 0.36 : 0.5) * 0.45
-        ) * 100,
-        1
-      );
-
-      return {
-        label: item.label,
-        rollEfg,
-        rollTs,
-        rollTo,
-        rollPpp,
-        stdEfg,
-        stdTs,
-        stdPpp,
-        phase,
-        phaseScore,
-      };
-    });
-  }, [normalizedTeamStats, teamFormSeries]);
-
-  const teamFormPhaseSummary = useMemo(() => {
-    if (teamFormVolatilityData.length === 0) return null;
-
-    const counts = teamFormVolatilityData.reduce(
-      (acc, item) => {
-        acc[item.phase] += 1;
-        return acc;
-      },
-      { Felfelé: 0, Stabil: 0, Hektikus: 0, Lejtmenet: 0 } as Record<'Felfelé' | 'Stabil' | 'Hektikus' | 'Lejtmenet', number>
-    );
-
-    const latest = teamFormVolatilityData[teamFormVolatilityData.length - 1] ?? null;
-    if (!latest) return null;
-
-    const latestBadgeClass = latest.phase === 'Felfelé'
-      ? 'bg-positive/15 text-positive border border-positive/30'
-      : latest.phase === 'Lejtmenet'
-        ? 'bg-negative/15 text-negative border border-negative/30'
-        : latest.phase === 'Hektikus'
-          ? 'bg-warning/15 text-warning border border-warning/30'
-          : 'bg-surface-2 text-primary border border-border-subtle';
-
-    return {
-      counts,
-      latest,
-      latestBadgeClass,
-    };
-  }, [teamFormVolatilityData]);
-
-  const consistencyInsights = useMemo(() => {
-    if (recentGameMetrics.length < 3) return [];
-    const paceStd = stdDev(recentGameMetrics.map(item => item.pace));
-    const threePctStd = stdDev(recentGameMetrics.map(item => item.threePct));
-    const turnoverStd = stdDev(recentGameMetrics.map(item => item.turnoverRate));
-
-    const isHigh = paceStd >= 4 || threePctStd >= 6 || turnoverStd >= 0.04;
-    if (!isHigh) return [];
-
-    return [
-      `Inkonzisztens teljesítmény (utolsó ${recentGameMetrics.length} meccs szórás: Pace ${roundValue(paceStd, 1)}, 3P% ${roundValue(threePctStd, 1)}, TO ${roundValue(turnoverStd * 100, 1)}%).`,
-    ];
-  }, [recentGameMetrics]);
-
-  const displayTeamAnalysis = useMemo<TeamAnalysis | null>(() => {
-    if (!teamAnalysis) return null;
-    if (consistencyInsights.length === 0) return teamAnalysis;
-    return {
-      ...teamAnalysis,
-      rosterInsights: [...teamAnalysis.rosterInsights, ...consistencyInsights],
-    };
-  }, [consistencyInsights, teamAnalysis]);
 
   const teamNarrativeReportType = useMemo(() => {
     if (teamNarrativeStyle === 'coach') return 'season_coach';
@@ -1133,21 +541,6 @@ export function SeasonComparison({
     }
     return value.toFixed(2);
   };
-
-  const rolePlayersByRole = useMemo(() => {
-    const map = new Map<string, string[]>();
-    seasonPlayers
-      .filter(player => player.teamId === resolvedTeamId)
-      .forEach(player => {
-        const roles = rolesByPlayerId.get(player.id) ?? [];
-        roles.forEach(role => {
-          if (!map.has(role)) map.set(role, []);
-          map.get(role)!.push(player.name);
-        });
-      });
-    return map;
-  }, [resolvedTeamId, rolesByPlayerId, seasonPlayers]);
-
 
   const {
     useRecentFormPregame,
@@ -1284,6 +677,11 @@ export function SeasonComparison({
     displayedPostgameStrengths,
     displayedPostgameProblems,
     displayedPostgameFocus,
+    selectedTrendPlayerId,
+    setSelectedTrendPlayerId,
+    playerUsageVsTsData,
+    teamTrendGameCount,
+    playerTrendSeries,
   } = usePostgameModel({
     kosarstatClutchImportNote,
     kosarstatLineupAnalysis,
@@ -1359,62 +757,45 @@ export function SeasonComparison({
     selectedPlayerId,
   });
 
-  const enrichedTeamAnalysis = useMemo<TeamAnalysis | null>(() => buildEnrichedTeamAnalysis({
-    displayTeamAnalysis,
-    allPlayers,
-    resolvedSeasonId,
-    resolvedTeamId,
-    seasonKosarstatLineupTeam,
+  const {
+    isExportingTeamSeason,
+    exportTeamSeasonMd,
+    teamSeasonShotZoneRows,
+    teamLeagueRelativeZoneRows,
+    teamSeasonHeatmapRows,
+    teamTacticalWeaknesses,
+    teamFormSummary,
+    teamFormChartData,
+    teamFormVolatilityData,
+    teamFormPhaseSummary,
+    rolePlayersByRole,
+    effectiveTeamAnalysis,
+  } = useTeamAnalysisModel({
     activeKosarstatTeamAnalysis,
-    seasonKosarstatLineupGames,
+    activeSeasonPlayers,
+    allPlayers,
+    allTeams,
+    currentSeasonId,
+    currentTeamId,
+    gameTeamPoints,
+    games,
+    kosarstatPostgameContext,
+    leagueSeasonShotSummary,
+    playerGameStats,
+    resolvedSeasonId,
+    resolvedSeasonName,
+    resolvedTeamId,
+    rolesByPlayerId,
+    scheduleStrengthByTeamKey,
     seasonKosarstatClutch,
     seasonKosarstatClutchGames,
-    kosarstatPostgameContext,
-    teamFormSummary,
-    teamSeasonShotSummary,
-    teamLeagueRelativeZoneRows,
-    scheduleStrengthByTeamKey,
-  }), [
-    allPlayers,
-    activeKosarstatTeamAnalysis,
-    displayTeamAnalysis,
-    kosarstatPostgameContext,
-    resolvedSeasonId,
-    resolvedTeamId,
-    scheduleStrengthByTeamKey,
-    seasonKosarstatClutch,
-    seasonKosarstatClutchGames,
     seasonKosarstatLineupGames,
     seasonKosarstatLineupTeam,
-    teamFormSummary,
-    teamLeagueRelativeZoneRows,
+    seasonPlayers,
+    selectedTeamStats,
     teamSeasonShotSummary,
-  ]);
-
-  const effectiveTeamAnalysis = enrichedTeamAnalysis ?? displayTeamAnalysis;
-
-  const playerUsageVsTsData = useMemo(() => {
-    if (!postgameReport?.playerReport?.players) return [] as Array<{ name: string; usagePct: number; tsPct: number; valPer36: number }>;
-    return postgameReport.playerReport.players.map(player => ({
-      name: player.name,
-      usagePct: roundValue(player.usageShare * 100, 1),
-      tsPct: roundValue(player.tsPct, 1),
-      valPer36: roundValue(player.valPer36, 1),
-    }));
-  }, [postgameReport]);
-
-  // A csapat szezonbeli meccsszáma a trendkártya megjelenítéséhez.
-  const teamTrendGameCount = useMemo(
-    () => (resolvedTeamId ? teamGamePlayerRows.get(resolvedTeamId)?.size ?? 0 : 0),
-    [resolvedTeamId, teamGamePlayerRows]
-  );
-
-  const playerTrendSeries = useMemo(() => {
-    if (!resolvedTeamId || !selectedTrendPlayerId) return [] as PlayerTrendRow[];
-    const gamesByTeam = teamGamePlayerRows.get(resolvedTeamId);
-    if (!gamesByTeam) return [] as PlayerTrendRow[];
-    return buildPlayerTrendRows(gamesByTeam, selectedTrendPlayerId, { limit: 8 });
-  }, [resolvedTeamId, selectedTrendPlayerId, teamGamePlayerRows]);
+    teamSeasonStats,
+  });
 
   const bubbleLabelOffsets = useMemo(
     () => [
@@ -1472,16 +853,6 @@ export function SeasonComparison({
       </g>
     );
   };
-
-  useEffect(() => {
-    if (!postgameReport?.playerReport?.players?.length) {
-      setSelectedTrendPlayerId('');
-      return;
-    }
-
-    if (postgameReport.playerReport.players.some(player => player.playerId === selectedTrendPlayerId)) return;
-    setSelectedTrendPlayerId(postgameReport.playerReport.players[0].playerId);
-  }, [postgameReport, selectedTrendPlayerId]);
 
   useEffect(() => {
     if (!postgameReport?.decisiveFactorMeta?.length) {
