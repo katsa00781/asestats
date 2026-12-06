@@ -119,7 +119,11 @@ Update this file after every meaningful implementation change.
   hookba, a Post-game játékos-trendkártya a `usePostgameModel`-be, a
   `buildTeamGameMetrics` az új `lib/team-form-metrics.ts`-be (unit teszttel),
   bájtra azonosan; a 25 fő kimenet azonos (8 167 → 7 538 sor). Az F4 lezárva.
-  Nyitva: F5. Részletek: `BACKLOG.md` H34.
+  F5a (2026-12-06) – az Előrejelzés fül JSX-e a
+  `components/season-comparison/ProjectionSection.tsx` komponensbe (a modell-hook
+  objektumát kapja), bájtra azonosan; a fő kimenet és egy what-if interakció
+  azonos (7 538 → 7 060 sor). Nyitva: F5b–F5e (Csapat, Játékos, Pre-game,
+  Post-game). Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
