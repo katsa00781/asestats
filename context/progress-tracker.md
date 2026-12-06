@@ -76,7 +76,10 @@ Update this file after every meaningful implementation change.
   sor). F3b (2026-12-06) – a szezonos Kosarstat clutch- és lineup-betöltő a
   `hooks/season-comparison/useSeasonKosarstatContext.ts` hookba, bájtra
   azonosan; az exportok és a 4 érintett tab azonosak (13 058 → 12 618 sor).
-  Nyitva: F3c–F3e, F4, F5. Részletek: `BACKLOG.md` H34.
+  F3c (2026-12-06) – a szezonos dobássorok és a post-game dobáskontextus
+  betöltői a `hooks/season-comparison/useSeasonShots.ts` 4 hookjába, bájtra
+  azonosan; az exportok és a 4 érintett tab azonosak (12 618 → 12 329 sor).
+  Nyitva: F3d–F3e, F4, F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után

@@ -26,7 +26,6 @@ import { PostgameSummary } from '@/components/PostgameSummary';
 import { PostgameQuarterBreakdown } from '@/components/PostgameQuarterBreakdown';
 import { PostgameZoneHeatmapChart } from '@/components/PostgameZoneHeatmapChart';
 import { supabase, type Database } from '@/lib/supabase';
-import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { cn } from '@/lib/utils';
 import type { GamePerformance, PlayerStats, TeamGame } from '@/lib/dashboard-types';
 import {
@@ -54,6 +53,12 @@ import { useLeagueTeamBoxTotals } from '@/hooks/useLeagueTeamBoxTotals';
 import { useKosarstatPostgame } from '@/hooks/season-comparison/useKosarstatPostgame';
 import { useSeasonKosarstatContext } from '@/hooks/season-comparison/useSeasonKosarstatContext';
 import {
+  useLeagueSeasonShots,
+  usePlayerSeasonShots,
+  usePostgameShotContext,
+  useTeamOpponentSeasonShots,
+} from '@/hooks/season-comparison/useSeasonShots';
+import {
   BASELINE_RISK_SCENARIO_TITLE,
   CONFIDENCE_LABELS,
   FOUL_PRONE_DEFENSE_VULNERABILITY,
@@ -69,7 +74,6 @@ import {
 } from '@/lib/pregame-scouting';
 import {
   buildTeamBenchmarks as buildPostgameBenchmarks,
-  type PostGameShotMapContext,
   type TeamSeasonStat as PostgameTeamSeasonStat,
   type PostGameReport,
   buildKosarstatPostgameContext,
@@ -176,14 +180,6 @@ type SeasonFixture = {
   away_team_id: string;
   game_date: string;
   status: string;
-};
-
-type ShotRawRow = {
-  id: string;
-  home_team_id: string | null;
-  away_team_id: string | null;
-  home_score: number | null;
-  away_score: number | null;
 };
 
 const POSITION_LABELS: Record<Position, string> = {
@@ -440,7 +436,6 @@ export function SeasonComparison({
   const [playerSeasonSaveStatus, setPlayerSeasonSaveStatus] = useState<
     { type: 'success' | 'error'; message: string } | null
   >(null);
-  const [postgameShotContext, setPostgameShotContext] = useState<PostGameShotMapContext | null>(null);
   const [isExportingTeamSeason, setIsExportingTeamSeason] = useState(false);
   const [selectedComboSize, setSelectedComboSize] = useState<2 | 3>(2);
   const [selectedComboPlayerA, setSelectedComboPlayerA] = useState('');
@@ -462,12 +457,6 @@ export function SeasonComparison({
   const [selectedPostgameFactor, setSelectedPostgameFactor] = useState<string | null>(null);
   const [selectedPostgameZone, setSelectedPostgameZone] = useState<'rim' | 'paint' | 'mid' | 'corner3' | 'aboveBreak3' | null>(null);
   const [selectedTrendPlayerId, setSelectedTrendPlayerId] = useState<string>('');
-  const [teamSeasonShotRows, setTeamSeasonShotRows] = useState<ShotEventRow[]>([]);
-  const [opponentSeasonShotRows, setOpponentSeasonShotRows] = useState<ShotEventRow[]>([]);
-  const [teamAllowedSeasonShotRows, setTeamAllowedSeasonShotRows] = useState<ShotEventRow[]>([]);
-  const [opponentAllowedSeasonShotRows, setOpponentAllowedSeasonShotRows] = useState<ShotEventRow[]>([]);
-  const [leagueSeasonShotRows, setLeagueSeasonShotRows] = useState<ShotEventRow[]>([]);
-  const [playerSeasonShotRows, setPlayerSeasonShotRows] = useState<ShotEventRow[]>([]);
   const [standingsSnapshot, setStandingsSnapshot] = useState<StandingsSnapshotRow[]>([]);
   const [seasonFixtures, setSeasonFixtures] = useState<SeasonFixture[]>([]);
   const [seasonPlayedFixtures, setSeasonPlayedFixtures] = useState<
@@ -680,135 +669,12 @@ export function SeasonComparison({
     setSelectedProjectionTeamKey(normalizeTeamKey(selectedTeamName));
   }, [allTeams, resolvedTeamId]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadTeamSeasonShots = async () => {
-      if (!resolvedSeasonId || !resolvedTeamId || resolvedTeamId === 'all') {
-        if (!cancelled) setTeamSeasonShotRows([]);
-        return;
-      }
-
-      try {
-        // Lapozva, mert egy csapat szezonja 1000 dobás fölé nő (PostgREST limit).
-        const data = await fetchAllRows<ShotEventRow>((from, to) =>
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('raw_game_id, player_id, x, y, is_successful, shot_side')
-            .eq('season_id', resolvedSeasonId)
-            .eq('team_id', resolvedTeamId)
-            .order('id')
-            .range(from, to)
-        );
-
-        if (!cancelled) {
-          setTeamSeasonShotRows(data);
-        }
-      } catch {
-        if (!cancelled) setTeamSeasonShotRows([]);
-      }
-    };
-
-    loadTeamSeasonShots();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, resolvedTeamId]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadOpponentSeasonShots = async () => {
-      if (!resolvedSeasonId || !selectedOpponentTeamId) {
-        if (!cancelled) setOpponentSeasonShotRows([]);
-        return;
-      }
-
-      try {
-        const data = await fetchAllRows<ShotEventRow>((from, to) =>
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('raw_game_id, player_id, x, y, is_successful, shot_side')
-            .eq('season_id', resolvedSeasonId)
-            .eq('team_id', selectedOpponentTeamId)
-            .order('id')
-            .range(from, to)
-        );
-
-        if (!cancelled) {
-          setOpponentSeasonShotRows(data);
-        }
-      } catch {
-        if (!cancelled) setOpponentSeasonShotRows([]);
-      }
-    };
-
-    loadOpponentSeasonShots();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, selectedOpponentTeamId]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadAllowedSeasonShots = async (
-      teamId: string | null,
-      setter: (value: ShotEventRow[]) => void
-    ) => {
-      if (!resolvedSeasonId || !teamId) {
-        if (!cancelled) setter([]);
-        return;
-      }
-
-      try {
-        const { data: rawData, error: rawError } = await supabase
-          .from('hunbasket_shotchart_raw' as never)
-          .select('id, home_team_id, away_team_id')
-          .eq('season_id', resolvedSeasonId)
-          .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`);
-
-        if (rawError || !Array.isArray(rawData)) {
-          if (!cancelled) setter([]);
-          return;
-        }
-
-        const rawIds = (rawData as ShotRawRow[])
-          .map(row => String(row.id || ''))
-          .filter(Boolean);
-
-        if (rawIds.length === 0) {
-          if (!cancelled) setter([]);
-          return;
-        }
-
-        const shotData = await fetchAllRows<ShotEventRow>((from, to) =>
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('raw_game_id, team_id, player_id, x, y, is_successful, shot_side')
-            .in('raw_game_id', rawIds)
-            .neq('team_id', teamId)
-            .order('id')
-            .range(from, to)
-        );
-
-        if (!cancelled) {
-          setter(shotData);
-        }
-      } catch {
-        if (!cancelled) setter([]);
-      }
-    };
-
-    loadAllowedSeasonShots(resolvedTeamId && resolvedTeamId !== 'all' ? resolvedTeamId : null, setTeamAllowedSeasonShotRows);
-    loadAllowedSeasonShots(selectedOpponentTeamId || null, setOpponentAllowedSeasonShotRows);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, resolvedTeamId, selectedOpponentTeamId]);
+  const {
+    teamSeasonShotRows,
+    opponentSeasonShotRows,
+    teamAllowedSeasonShotRows,
+    opponentAllowedSeasonShotRows,
+  } = useTeamOpponentSeasonShots({ resolvedSeasonId, resolvedTeamId, selectedOpponentTeamId });
 
   const {
     kosarstatPostgameNotes,
@@ -872,40 +738,7 @@ export function SeasonComparison({
     setSelectedComboPlayerC(defaults[2] || '');
   }, [kosarstatLineupAnalysis]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadLeagueSeasonShots = async () => {
-      if (!resolvedSeasonId) {
-        if (!cancelled) setLeagueSeasonShotRows([]);
-        return;
-      }
-
-      try {
-        // Liga-szintű szezon: több tízezer dobás – lapozás nélkül a PostgREST 1000-nél csonkolna.
-        const data = await fetchAllRows<ShotEventRow>((from, to) =>
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('player_id, x, y, is_successful, shot_side')
-            .eq('season_id', resolvedSeasonId)
-            .order('id')
-            .range(from, to)
-        );
-
-        if (!cancelled) {
-          setLeagueSeasonShotRows(data);
-        }
-      } catch {
-        if (!cancelled) setLeagueSeasonShotRows([]);
-      }
-    };
-
-    loadLeagueSeasonShots();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId]);
+  const leagueSeasonShotRows = useLeagueSeasonShots({ resolvedSeasonId });
 
   useEffect(() => {
     let cancelled = false;
@@ -1153,40 +986,7 @@ export function SeasonComparison({
     valuation: row.valuation || 0,
   })), [selectedPlayerRows]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadPlayerSeasonShots = async () => {
-      if (!resolvedSeasonId || !selectedPlayerId) {
-        if (!cancelled) setPlayerSeasonShotRows([]);
-        return;
-      }
-
-      try {
-        const data = await fetchAllRows<ShotEventRow>((from, to) =>
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('player_id, x, y, is_successful, shot_side')
-            .eq('season_id', resolvedSeasonId)
-            .eq('player_id', selectedPlayerId)
-            .order('id')
-            .range(from, to)
-        );
-
-        if (!cancelled) {
-          setPlayerSeasonShotRows(data);
-        }
-      } catch {
-        if (!cancelled) setPlayerSeasonShotRows([]);
-      }
-    };
-
-    loadPlayerSeasonShots();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, selectedPlayerId]);
+  const playerSeasonShotRows = usePlayerSeasonShots({ resolvedSeasonId, selectedPlayerId });
 
   const teamSeasonShotPoints = useMemo(() => toShotPoints(teamSeasonShotRows), [teamSeasonShotRows]);
 
@@ -1437,6 +1237,18 @@ export function SeasonComparison({
         else setSavedManualPlayer(null);
       });
   }, [resolvedSeasonId, selectedPlayerId]);
+
+  const selectedGame = useMemo(() => {
+    if (!selectedGameId) return null;
+    return games.find(game => game.id === selectedGameId) || null;
+  }, [games, selectedGameId]);
+
+  const postgameShotContext = usePostgameShotContext({
+    resolvedSeasonId,
+    resolvedTeamId,
+    selectedGame,
+    selectedOpponentTeamId,
+  });
 
   const postgameShotScatterData = useMemo(() => {
     if (!postgameShotContext?.gameShots?.length) {
@@ -1942,110 +1754,9 @@ export function SeasonComparison({
     return map;
   }, [playerGameStats, playerTeamMap, resolvedSeasonId]);
 
-  const selectedGame = useMemo(() => {
-    if (!selectedGameId) return null;
-    return games.find(game => game.id === selectedGameId) || null;
-  }, [games, selectedGameId]);
-
   const ownGameIds = useMemo(() => {
     return new Set(games.map(game => game.id));
   }, [games]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadPostgameShotContext = async () => {
-      if (!selectedGame || !resolvedSeasonId || !resolvedTeamId || resolvedTeamId === 'all') {
-        if (!cancelled) setPostgameShotContext(null);
-        return;
-      }
-
-      try {
-        const { data: rawData, error: rawError } = await supabase
-          .from('hunbasket_shotchart_raw' as never)
-          .select('id, home_team_id, away_team_id, home_score, away_score')
-          .eq('season_id', resolvedSeasonId)
-          .eq('game_date', selectedGame.date)
-          .or(`home_team_id.eq.${resolvedTeamId},away_team_id.eq.${resolvedTeamId}`);
-
-        if (rawError || !Array.isArray(rawData) || rawData.length === 0) {
-          if (!cancelled) setPostgameShotContext(null);
-          return;
-        }
-
-        const candidates = (rawData as ShotRawRow[]).filter(row => {
-          const scoreMatch = (
-            (row.home_score === selectedGame.ourScore && row.away_score === selectedGame.oppScore)
-            || (row.home_score === selectedGame.oppScore && row.away_score === selectedGame.ourScore)
-          );
-          if (!scoreMatch) return false;
-
-          if (!selectedOpponentTeamId) return true;
-
-          const teams = [row.home_team_id, row.away_team_id];
-          return teams.includes(resolvedTeamId) && teams.includes(selectedOpponentTeamId);
-        });
-
-        const selectedRaw = candidates[0] || (rawData as ShotRawRow[])[0];
-        if (!selectedRaw?.id) {
-          if (!cancelled) setPostgameShotContext(null);
-          return;
-        }
-
-        const [{ data: gameEventsData }, seasonEventsData] = await Promise.all([
-          supabase
-            .from('hunbasket_shot_events' as never)
-            .select('player_id, x, y, is_successful, shot_side')
-            .eq('raw_game_id', selectedRaw.id)
-            .eq('team_id', resolvedTeamId),
-          fetchAllRows<ShotEventRow>((from, to) =>
-            supabase
-              .from('hunbasket_shot_events' as never)
-              .select('player_id, x, y, is_successful, shot_side')
-              .eq('season_id', resolvedSeasonId)
-              .eq('team_id', resolvedTeamId)
-              .order('id')
-              .range(from, to)
-          ),
-        ]);
-
-        if (cancelled) return;
-
-        const mapEvent = (row: ShotEventRow) => {
-          if (!Number.isFinite(row.x) || !Number.isFinite(row.y)) return null;
-          if (row.shot_side !== 'home' && row.shot_side !== 'away') return null;
-          return {
-            playerId: row.player_id,
-            x: Number(row.x),
-            y: Number(row.y),
-            isSuccessful: Boolean(row.is_successful),
-            shotSide: row.shot_side,
-          };
-        };
-
-        const gameShots = ((gameEventsData || []) as ShotEventRow[])
-          .map(mapEvent)
-          .filter((item): item is NonNullable<ReturnType<typeof mapEvent>> => Boolean(item));
-
-        const seasonShots = ((seasonEventsData || []) as ShotEventRow[])
-          .map(mapEvent)
-          .filter((item): item is NonNullable<ReturnType<typeof mapEvent>> => Boolean(item));
-
-        setPostgameShotContext({
-          gameShots,
-          seasonShots,
-        });
-      } catch {
-        if (!cancelled) setPostgameShotContext(null);
-      }
-    };
-
-    loadPostgameShotContext();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, resolvedTeamId, selectedGame, selectedOpponentTeamId]);
 
   type HeadToHeadGame = { ownGameId: string; opponentGameId: string | null; timestamp: number };
 
