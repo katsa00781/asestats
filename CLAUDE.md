@@ -155,7 +155,7 @@ asestats/
 │   ├── terminology.ts
 │   └── utils.ts                # cn() utility (clsx + tailwind-merge)
 ├── hooks/                      # Kiszervezett adatlekérési hookok
-│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel, usePlayerSeasonModel
+│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel, usePlayerSeasonModel, useTextReports
 │   ├── useGameData.ts
 │   └── useFilterData.ts
 ├── migrations/                 # SQL migrációs fájlok – csak Supabase SQL Editorban futtatni

@@ -107,8 +107,12 @@ Update this file after every meaningful implementation change.
   `hooks/season-comparison/usePlayerSeasonModel.ts` hookba, bájtra azonosan; a
   `round` a `lib/season-comparison-helpers.ts`-be (teszttel), a `SKILL_LABELS_HU`
   a `ui-helpers.tsx`-be; az exportok, a tabok, az interakciós és az érkező-
-  játékos állapot azonos (9 180 → 8 670 sor). Nyitva: F4e, F5. Részletek:
-  `BACKLOG.md` H34.
+  játékos állapot azonos (9 180 → 8 670 sor).
+  F4e (2026-12-06) – a szöveges riportok generálása és mentése (állapotok, 4 kézi
+  mentés, időbélyeg / ELAVULT segédek, 2 reset-effekt, generáló handlerek) a
+  `hooks/season-comparison/useTextReports.ts` hookba, bájtra azonosan; a fő
+  összevetés és a 2025/26-os, AI-szövegekkel bíró minta azonos (8 670 → 8 167
+  sor). Az F4 lezárva. Nyitva: F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
