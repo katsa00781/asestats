@@ -126,8 +126,11 @@ Update this file after every meaningful implementation change.
   F5b (2026-12-06) – a Csapat fül a `TeamSection.tsx`-be és 3 alpanelbe
   (`TeamFormPanels`, `TeamShotZonesPanel`, `TeamInsightProfiles`), bájtra
   azonosan; a fő kimenet és a Csapat tab 3 narratíva-stílusa azonos
-  (7 060 → 6 167 sor). Nyitva: F5c–F5e (Játékos, Pre-game, Post-game).
-  Részletek: `BACKLOG.md` H34.
+  (7 060 → 6 167 sor).
+  F5c (2026-12-06) – a Játékos fül a `PlayerSection.tsx`-be (+ a haladó blokkok
+  `PlayerAdvancedInsightsPanel`-je), az érkező játékos az `IncomingPlayerCard.tsx`-be,
+  bájtra azonosan; a fő kimenet és a narratíva-minta azonos (6 167 → 4 744 sor).
+  Nyitva: F5d–F5e (Pre-game, Post-game). Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
