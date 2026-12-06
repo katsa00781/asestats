@@ -91,7 +91,12 @@ Update this file after every meaningful implementation change.
   kézi győztes-felülírás state, 2 reset-effekt, 21 memo, 7 handler) a
   `hooks/season-comparison/useProjectionModel.ts` hookba, bájtra azonosan; az
   exportok, a 4 tab és az Előrejelzés tab 3 forgatókönyve azonos (11 902 → 11 286
-  sor). Nyitva: F4b–F4e, F5. Részletek: `BACKLOG.md` H34.
+  sor).
+  F4b (2026-12-06) – a Pre-game modell (a fül state-jei, 2 reset-effekt, keret-
+  opciók, H2H / történeti snapshot, a teljes pregame blokk) a
+  `hooks/season-comparison/usePregameModel.ts` hookba, bájtra azonosan; az
+  exportok, a tabok és egy pre-game interakciós export azonos (11 286 → 9 764
+  sor). Nyitva: F4c–F4e, F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
