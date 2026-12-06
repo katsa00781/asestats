@@ -99,7 +99,7 @@ asestats/
 │   │   ├── label.tsx, select.tsx, tabs.tsx, textarea.tsx, tooltip.tsx
 │   │   ├── stat-card.tsx       # Új: KPI / metrika kártya (Dark Command Center)
 │   │   └── data-table.tsx      # Új: generikus sortolható tábla (ColumnDef<T>)
-│   ├── season-comparison/      # A SeasonComparison darabjai (H34): types.ts, ui-helpers.tsx; szekciók (F5): ProjectionSection, TeamSection (+ TeamFormPanels, TeamShotZonesPanel, TeamInsightProfiles), PlayerSection (+ PlayerAdvancedInsightsPanel), IncomingPlayerCard; később a többi szekció, alkártyák
+│   ├── season-comparison/      # A SeasonComparison darabjai (H34): types.ts, ui-helpers.tsx; szekciók (F5): ProjectionSection, TeamSection (+ TeamFormPanels, TeamShotZonesPanel, TeamInsightProfiles), PlayerSection (+ PlayerAdvancedInsightsPanel), IncomingPlayerCard, PregameSection (+ PregameReportView); később a többi szekció, alkártyák
 │   └── [Feature komponensek]   # Lásd lentebb
 ├── context/                    # Projekt spec és kontextus fájlok (nem kód)
 │   ├── ai-workflow-rules.md
