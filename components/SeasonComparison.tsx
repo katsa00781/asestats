@@ -25,7 +25,7 @@ import { PostgameShotScatterChart } from '@/components/PostgameShotScatterChart'
 import { PostgameSummary } from '@/components/PostgameSummary';
 import { PostgameQuarterBreakdown } from '@/components/PostgameQuarterBreakdown';
 import { PostgameZoneHeatmapChart } from '@/components/PostgameZoneHeatmapChart';
-import { supabase, type Database } from '@/lib/supabase';
+import { type Database } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { GamePerformance, PlayerStats, TeamGame } from '@/lib/dashboard-types';
 import {
@@ -59,6 +59,11 @@ import {
   useTeamOpponentSeasonShots,
 } from '@/hooks/season-comparison/useSeasonShots';
 import { useProjectionInputs } from '@/hooks/season-comparison/useProjectionInputs';
+import {
+  useGameTextReports,
+  usePlayerTextReports,
+  useTeamTextReports,
+} from '@/hooks/season-comparison/useTextReportLoaders';
 import {
   BASELINE_RISK_SCENARIO_TITLE,
   CONFIDENCE_LABELS,
@@ -148,8 +153,6 @@ import type {
   IncomingEurobasketPayload,
   IncomingField,
   IncomingPlayerInput,
-  PlayerNarrativeStatus,
-  TeamNarrativeStatus,
   TeamTextReportRow,
 } from '@/components/season-comparison/types';
 import {
@@ -404,23 +407,11 @@ export function SeasonComparison({
   });
   const [showOwnInjuryPicker, setShowOwnInjuryPicker] = useState(false);
   const [showOpponentInjuryPicker, setShowOpponentInjuryPicker] = useState(false);
-  const [pregameText, setPregameText] = useState('');
-  const [pregameTextError, setPregameTextError] = useState<string | null>(null);
   const [isGeneratingPregameText, setIsGeneratingPregameText] = useState(false);
-  const [pregameTextMeta, setPregameTextMeta] = useState<{ generatedAt?: string | null; generatedBy?: string | null }>({});
-  const [pregameSaveStatus, setPregameSaveStatus] = useState<
-    { type: 'success' | 'warning' | 'error'; message: string } | null
-  >(null);
-  const [textReport, setTextReport] = useState('');
-  const [textReportMeta, setTextReportMeta] = useState<{ generatedAt?: string | null; generatedBy?: string | null }>({});
-  const [textReportError, setTextReportError] = useState<string | null>(null);
-  const [isLoadingTextReport, setIsLoadingTextReport] = useState(false);
   const [isGeneratingTextReport, setIsGeneratingTextReport] = useState(false);
   const [textReportStyle, setTextReportStyle] = useState<'fan' | 'balanced' | 'coach'>('balanced');
   const [expandedPlayerImpactId, setExpandedPlayerImpactId] = useState<string | null>(null);
-  const [playerNarratives, setPlayerNarratives] = useState<Record<string, PlayerNarrativeStatus>>({});
   const [isGeneratingAllPlayerNarratives, setIsGeneratingAllPlayerNarratives] = useState(false);
-  const [teamNarrative, setTeamNarrative] = useState<TeamNarrativeStatus>({ status: 'idle' });
   const [teamNarrativeStyle, setTeamNarrativeStyle] = useState<'fan' | 'coach' | 'scouting'>('fan');
   const [isGeneratingTeamNarrative, setIsGeneratingTeamNarrative] = useState(false);
   const [isGeneratingPlayerSeasonText, setIsGeneratingPlayerSeasonText] = useState(false);
@@ -460,16 +451,12 @@ export function SeasonComparison({
   const [playoffSeriesWinnerOverrides, setPlayoffSeriesWinnerOverrides] = useState<Partial<Record<string, 'home' | 'away'>>>({});
   const [manualPlayerText, setManualPlayerText] = useState('');
   const [savingManualPlayer, setSavingManualPlayer] = useState(false);
-  const [savedManualPlayer, setSavedManualPlayer] = useState<{ text: string; savedAt: string } | null>(null);
   const [manualTeamText, setManualTeamText] = useState('');
   const [savingManualTeam, setSavingManualTeam] = useState(false);
-  const [savedManualTeam, setSavedManualTeam] = useState<{ text: string; savedAt: string } | null>(null);
   const [manualPregameText, setManualPregameText] = useState('');
   const [savingManualPregame, setSavingManualPregame] = useState(false);
-  const [savedManualPregame, setSavedManualPregame] = useState<{ text: string; savedAt: string } | null>(null);
   const [manualPostgameText, setManualPostgameText] = useState('');
   const [savingManualPostgame, setSavingManualPostgame] = useState(false);
-  const [savedManualPostgame, setSavedManualPostgame] = useState<{ text: string; savedAt: string } | null>(null);
   const handleSaveManualPlayer = async () => {
     if (!selectedPlayer || !resolvedSeasonId || !manualPlayerText.trim()) return;
     setSavingManualPlayer(true);
@@ -1065,73 +1052,12 @@ export function SeasonComparison({
     ];
   }, [playerSeasonShotSummary]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadPlayerSeasonNarrative = async () => {
-      if (!resolvedSeasonId || !selectedPlayerId) {
-        if (!cancelled) setPlayerNarratives({});
-        return;
-      }
-
-      try {
-        const { data, error } = (await supabase
-          .from('player_text_reports' as never)
-          .select('narrative, generated_at, generated_by')
-          .eq('season_id', resolvedSeasonId)
-          .eq('player_id', selectedPlayerId)
-          .eq('report_type', 'season')
-          .order('generated_at', { ascending: false })
-          .limit(1)
-          .maybeSingle()) as {
-            data: { narrative: string | null; generated_at: string | null; generated_by: string | null } | null;
-            error: { message?: string } | null;
-          };
-
-        if (cancelled) return;
-
-        if (error || !data) {
-          setPlayerNarratives({});
-          return;
-        }
-
-        setPlayerNarratives({
-          [selectedPlayerId]: {
-            status: 'success',
-            text: data.narrative ?? '',
-            generatedAt: data.generated_at ?? undefined,
-            generatedBy: data.generated_by ?? undefined,
-          },
-        });
-      } catch {
-        if (!cancelled) setPlayerNarratives({});
-      }
-    };
-
-    loadPlayerSeasonNarrative();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, selectedPlayerId]);
-
-  useEffect(() => {
-    if (!resolvedSeasonId || !selectedPlayerId) { setSavedManualPlayer(null); return; }
-    supabase
-      .from('player_text_reports' as never)
-      .select('narrative, generated_at')
-      .eq('player_id', selectedPlayerId)
-      .eq('season_id', resolvedSeasonId)
-      .eq('report_type', 'manual')
-      .order('generated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        const row = data as { narrative: string | null; generated_at: string | null } | null;
-        if (row?.narrative) setSavedManualPlayer({ text: row.narrative, savedAt: row.generated_at ?? new Date().toISOString() });
-        else setSavedManualPlayer(null);
-      });
-  }, [resolvedSeasonId, selectedPlayerId]);
+  const {
+    playerNarratives,
+    setPlayerNarratives,
+    savedManualPlayer,
+    setSavedManualPlayer,
+  } = usePlayerTextReports({ resolvedSeasonId, selectedPlayerId });
 
   const selectedGame = useMemo(() => {
     if (!selectedGameId) return null;
@@ -2092,94 +2018,12 @@ export function SeasonComparison({
     return 'season_fan';
   }, [teamNarrativeStyle]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadTeamNarrative = async () => {
-      if (!resolvedSeasonId || !resolvedTeamId || resolvedTeamId === 'all') {
-        if (!cancelled) setTeamNarrative({ status: 'idle' });
-        return;
-      }
-
-      try {
-        const { data, error } = await supabase
-          .from('team_text_reports')
-          .select('narrative, generated_at, generated_by')
-          .eq('season_id', resolvedSeasonId)
-          .eq('team_id', resolvedTeamId)
-          .eq('report_type', teamNarrativeReportType)
-          .order('generated_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (cancelled) return;
-
-        const applyNarrative = (row: Pick<TeamTextReportRow, 'narrative' | 'generated_at' | 'generated_by'> | null) => {
-          if (!row?.narrative) {
-            setTeamNarrative({ status: 'idle' });
-            return;
-          }
-          setTeamNarrative({
-            status: 'success',
-            text: row.narrative,
-            generatedAt: row.generated_at ?? undefined,
-            generatedBy: row.generated_by ?? undefined,
-          });
-        };
-
-        if (!error && data?.narrative) {
-          applyNarrative(data as Pick<TeamTextReportRow, 'narrative' | 'generated_at' | 'generated_by'>);
-          return;
-        }
-
-        // Legacy fallback: old rows saved as 'season' should still be visible in fan preset.
-        if (teamNarrativeReportType === 'season_fan') {
-          const { data: legacyData, error: legacyError } = await supabase
-            .from('team_text_reports')
-            .select('narrative, generated_at, generated_by')
-            .eq('season_id', resolvedSeasonId)
-            .eq('team_id', resolvedTeamId)
-            .eq('report_type', 'season')
-            .order('generated_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (cancelled) return;
-          if (!legacyError && legacyData?.narrative) {
-            applyNarrative(legacyData as Pick<TeamTextReportRow, 'narrative' | 'generated_at' | 'generated_by'>);
-            return;
-          }
-        }
-
-        setTeamNarrative({ status: 'idle' });
-      } catch {
-        if (!cancelled) setTeamNarrative({ status: 'idle' });
-      }
-    };
-
-    loadTeamNarrative();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedSeasonId, resolvedTeamId, teamNarrativeReportType]);
-
-  useEffect(() => {
-    if (!resolvedSeasonId || !resolvedTeamId || resolvedTeamId === 'all') { setSavedManualTeam(null); return; }
-    supabase
-      .from('team_text_reports')
-      .select('narrative, generated_at')
-      .eq('season_id', resolvedSeasonId)
-      .eq('team_id', resolvedTeamId)
-      .eq('report_type', 'manual')
-      .order('generated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.narrative) setSavedManualTeam({ text: data.narrative, savedAt: (data.generated_at as string | null) ?? new Date().toISOString() });
-        else setSavedManualTeam(null);
-      });
-  }, [resolvedSeasonId, resolvedTeamId]);
+  const {
+    teamNarrative,
+    setTeamNarrative,
+    savedManualTeam,
+    setSavedManualTeam,
+  } = useTeamTextReports({ resolvedSeasonId, resolvedTeamId, teamNarrativeReportType });
 
   const projectionScenarioSettings = useMemo(() => {
     if (projectionScenario === 'form') {
@@ -4880,200 +4724,34 @@ export function SeasonComparison({
     resolvedTeamId !== 'all'
   );
 
-  useEffect(() => {
-    if (selectedGameId || canLookupPregameByTeams) return;
-    setPregameText('');
-    setPregameTextError(null);
-    setPregameTextMeta({});
-    setPregameSaveStatus(null);
-  }, [canLookupPregameByTeams, selectedGameId]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadPregameNarrative = async () => {
-      if (!selectedGameId && !canLookupPregameByTeams) {
-        if (!isMounted) return;
-        setPregameText('');
-        setPregameTextError(null);
-        return;
-      }
-
-      setPregameTextError(null);
-
-      try {
-        let query = supabase
-          .from('game_text_reports')
-          .select('narrative, generated_at, generated_by')
-          .eq('report_type', 'pregame');
-        let usedTeamMatch = false;
-
-        if (selectedGameId) {
-          query = query.eq('game_id', selectedGameId);
-        } else if (canLookupPregameByTeams && resolvedTeamId && resolvedTeamId !== 'all' && selectedOpponentTeamId) {
-          usedTeamMatch = true;
-          query = query
-            .eq('own_team_id', resolvedTeamId)
-            .eq('opponent_team_id', selectedOpponentTeamId);
-
-          if (resolvedSeasonId) {
-            query = query.filter('pregame_snapshot->>season', 'eq', resolvedSeasonId);
-          }
-
-          if (league) {
-            query = query.filter('pregame_snapshot->>league', 'eq', league);
-          }
-        } else if (selectedOpponentTeamId) {
-          query = query.filter('pregame_snapshot->>opponentTeamId', 'eq', selectedOpponentTeamId);
-
-          if (resolvedSeasonId) {
-            query = query.filter('pregame_snapshot->>season', 'eq', resolvedSeasonId);
-          }
-
-          if (league) {
-            query = query.filter('pregame_snapshot->>league', 'eq', league);
-          }
-        }
-
-        const { data, error } = await query
-          .order('generated_at', { ascending: false })
-          .limit(1);
-
-        let finalData = data?.[0] ?? null;
-        let finalError = error ?? null;
-
-        if (!finalData && !finalError && usedTeamMatch && selectedOpponentTeamId) {
-          let legacyQuery = supabase
-            .from('game_text_reports')
-            .select('narrative, generated_at, generated_by')
-            .eq('report_type', 'pregame')
-            .filter('pregame_snapshot->>opponentTeamId', 'eq', selectedOpponentTeamId);
-
-          if (resolvedSeasonId) {
-            legacyQuery = legacyQuery.filter('pregame_snapshot->>season', 'eq', resolvedSeasonId);
-          }
-
-          if (league) {
-            legacyQuery = legacyQuery.filter('pregame_snapshot->>league', 'eq', league);
-          }
-
-          const legacyResult = await legacyQuery
-            .order('generated_at', { ascending: false })
-            .limit(1);
-
-          finalData = legacyResult.data?.[0] ?? null;
-          finalError = legacyResult.error ?? null;
-        }
-
-        if (!isMounted) return;
-
-        if (finalError) {
-          setPregameText('');
-          setPregameTextError('Nem sikerült betölteni a pre-game elemzést.');
-          setPregameTextMeta({});
-          setPregameSaveStatus(null);
-          return;
-        }
-
-        setPregameText(finalData?.narrative ?? '');
-        setPregameTextMeta(
-          finalData
-            ? { generatedAt: finalData.generated_at, generatedBy: finalData.generated_by }
-            : {}
-        );
-      } catch {
-        if (!isMounted) return;
-        setPregameText('');
-        setPregameTextError('Nem sikerült betölteni a pre-game elemzést.');
-        setPregameTextMeta({});
-        setPregameSaveStatus(null);
-      }
-    };
-
-    loadPregameNarrative();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [canLookupPregameByTeams, league, resolvedSeasonId, resolvedTeamId, selectedGameId, selectedOpponentTeamId]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadReport = async () => {
-      if (!selectedGameId) {
-        if (!isMounted) return;
-        setTextReport('');
-        setTextReportMeta({});
-        setTextReportError(null);
-        setIsLoadingTextReport(false);
-        return;
-      }
-
-      setIsLoadingTextReport(true);
-      setTextReportError(null);
-
-      try {
-        const { data, error } = await supabase
-          .from('game_text_reports')
-          .select('narrative, generated_at, generated_by')
-          .eq('game_id', selectedGameId)
-          .eq('report_type', 'combined')
-          .maybeSingle();
-
-        if (!isMounted) return;
-
-        if (error && error.code !== 'PGRST116') {
-          setTextReport('');
-          setTextReportMeta({});
-          setTextReportError('Nem sikerült betölteni a szöveges elemzést.');
-          return;
-        }
-
-        if (data) {
-          setTextReport(data.narrative ?? '');
-          setTextReportMeta({ generatedAt: data.generated_at, generatedBy: data.generated_by });
-        } else {
-          setTextReport('');
-          setTextReportMeta({});
-        }
-      } catch {
-        if (!isMounted) return;
-        setTextReport('');
-        setTextReportMeta({});
-        setTextReportError('Nem sikerült betölteni a szöveges elemzést.');
-      } finally {
-        if (isMounted) {
-          setIsLoadingTextReport(false);
-        }
-      }
-    };
-
-    loadReport();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedGameId]);
-
-  useEffect(() => {
-    if (!selectedGameId) { setSavedManualPregame(null); setSavedManualPostgame(null); return; }
-    supabase
-      .from('game_text_reports')
-      .select('report_type, narrative, generated_at')
-      .eq('game_id', selectedGameId)
-      .in('report_type', ['manual', 'pregame_manual'])
-      .then(({ data }) => {
-        setSavedManualPregame(null);
-        setSavedManualPostgame(null);
-        for (const row of (data ?? []) as Array<{ report_type: string; narrative: string | null; generated_at: string | null }>) {
-          if (row.report_type === 'pregame_manual' && row.narrative)
-            setSavedManualPregame({ text: row.narrative, savedAt: row.generated_at ?? new Date().toISOString() });
-          else if (row.report_type === 'manual' && row.narrative)
-            setSavedManualPostgame({ text: row.narrative, savedAt: row.generated_at ?? new Date().toISOString() });
-        }
-      });
-  }, [selectedGameId]);
+  const {
+    pregameText,
+    setPregameText,
+    pregameTextError,
+    setPregameTextError,
+    pregameTextMeta,
+    setPregameTextMeta,
+    pregameSaveStatus,
+    setPregameSaveStatus,
+    textReport,
+    setTextReport,
+    textReportMeta,
+    setTextReportMeta,
+    textReportError,
+    setTextReportError,
+    isLoadingTextReport,
+    savedManualPregame,
+    setSavedManualPregame,
+    savedManualPostgame,
+    setSavedManualPostgame,
+  } = useGameTextReports({
+    canLookupPregameByTeams,
+    league,
+    resolvedSeasonId,
+    resolvedTeamId,
+    selectedGameId,
+    selectedOpponentTeamId,
+  });
 
   const canGenerateTextReport = Boolean(selectedGame && pregameReport && postgameReport);
 
@@ -5082,13 +4760,13 @@ export function SeasonComparison({
 
   useEffect(() => {
     setPregameSaveStatus(null);
-  }, [selectedGameId, selectedOpponentTeamId]);
+  }, [selectedGameId, selectedOpponentTeamId, setPregameSaveStatus]);
 
   useEffect(() => {
     setExpandedPlayerImpactId(null);
     setPlayerNarratives({});
     setPlayerSeasonSaveStatus(null);
-  }, [selectedGameId]);
+  }, [selectedGameId, setPlayerNarratives]);
 
   const handleGeneratePregameText = async () => {
     if (!pregameReport) return;
