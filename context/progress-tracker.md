@@ -122,8 +122,12 @@ Update this file after every meaningful implementation change.
   F5a (2026-12-06) – az Előrejelzés fül JSX-e a
   `components/season-comparison/ProjectionSection.tsx` komponensbe (a modell-hook
   objektumát kapja), bájtra azonosan; a fő kimenet és egy what-if interakció
-  azonos (7 538 → 7 060 sor). Nyitva: F5b–F5e (Csapat, Játékos, Pre-game,
-  Post-game). Részletek: `BACKLOG.md` H34.
+  azonos (7 538 → 7 060 sor).
+  F5b (2026-12-06) – a Csapat fül a `TeamSection.tsx`-be és 3 alpanelbe
+  (`TeamFormPanels`, `TeamShotZonesPanel`, `TeamInsightProfiles`), bájtra
+  azonosan; a fő kimenet és a Csapat tab 3 narratíva-stílusa azonos
+  (7 060 → 6 167 sor). Nyitva: F5c–F5e (Játékos, Pre-game, Post-game).
+  Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után

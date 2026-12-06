@@ -1,6 +1,6 @@
 // A SeasonComparison szekciók közös megjelenítési segédei: tónus- és mintabiztonság-osztályok,
-// küszöb-tooltip, az érkező játékos kártya alapértékei.
-import type { PlayerAnalysis } from '@/lib/player-analysis';
+// küszöb-tooltip, az érkező játékos kártya alapértékei, a poszt-címkék és a dobás-% formázás (H34/F5b).
+import type { PlayerAnalysis, Position } from '@/lib/player-analysis';
 import type { IncomingPlayerInput } from '@/components/season-comparison/types';
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -98,4 +98,19 @@ export const SKILL_LABELS_HU: Record<string, string> = {
   rebounding: 'Lepattanózás',
   defense: 'Védekezés',
   efficiency: 'Hatékonyság',
+};
+
+export const POSITION_LABELS: Record<Position, string> = {
+  PG: 'Irányító',
+  SG: 'Dobóhátvéd',
+  SF: 'Bedobó',
+  PF: 'Erőcsatár',
+  C: 'Center',
+};
+
+export const getPositionLabel = (position: Position) => POSITION_LABELS[position] ?? position;
+
+export const formatShotPct = (value: number) => {
+  if (!Number.isFinite(value)) return '-';
+  return `${value.toFixed(1)}%`;
 };
