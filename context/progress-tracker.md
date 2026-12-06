@@ -101,7 +101,13 @@ Update this file after every meaningful implementation change.
   dobáspontok, a teljes post-game blokk) a `hooks/season-comparison/usePostgameModel.ts`
   hookba, a közös játékos-trendsorok az új `lib/player-trend-rows.ts`-be (unit
   teszttel), bájtra azonosan; az exportok, a tabok és pre-/post-game interakciós
-  állapotok azonosak (9 764 → 9 180 sor). Nyitva: F4d–F4e, F5. Részletek:
+  állapotok azonosak (9 764 → 9 180 sor).
+  F4d (2026-12-06) – a Játékos nézet modellje (lista, kiválasztott játékos
+  elemzése, érkező játékos, hasonlók, haladó betekintések) a
+  `hooks/season-comparison/usePlayerSeasonModel.ts` hookba, bájtra azonosan; a
+  `round` a `lib/season-comparison-helpers.ts`-be (teszttel), a `SKILL_LABELS_HU`
+  a `ui-helpers.tsx`-be; az exportok, a tabok, az interakciós és az érkező-
+  játékos állapot azonos (9 180 → 8 670 sor). Nyitva: F4e, F5. Részletek:
   `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top

@@ -7,6 +7,7 @@ import {
   normalizeTeamKey,
   parseMmSsToSeconds,
   parseSignedNumber,
+  round,
   roundValue,
   toDateSearchVariants,
   toIsoDateString,
@@ -53,6 +54,15 @@ test('roundValue', () => {
   assert.equal(roundValue(78.43137), 78.4);
   assert.equal(roundValue(0.15, 3), 0.15);
   assert.equal(roundValue(1.66666, 3), 1.667);
+});
+
+test('round: mint a roundValue, de nem véges értékre 0', () => {
+  assert.equal(round(78.43137), 78.4);
+  assert.equal(round(1.66666, 3), 1.667);
+  assert.equal(round(-2.25, 0), -2);
+  assert.equal(round(Number.NaN), 0);
+  assert.equal(round(Number.POSITIVE_INFINITY, 2), 0);
+  assert.ok(Number.isNaN(roundValue(Number.NaN)));
 });
 
 test('normalizeSearchText: kisbetű, ékezet nélkül, összevont szóközök', () => {

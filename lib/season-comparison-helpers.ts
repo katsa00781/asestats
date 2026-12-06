@@ -76,6 +76,13 @@ export const roundValue = (value: number, digits = 1) => {
   return Math.round(value * factor) / factor;
 };
 
+/** Kerekítés, nem véges értékre 0 (H34/F4d – a SeasonComparison-ből áthelyezve; a `roundValue` a NaN-t továbbadja). */
+export const round = (value: number, decimals = 1) => {
+  if (!Number.isFinite(value)) return 0;
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
 export type GamePlayerStatRow = {
   id: string;
   player_id: string;

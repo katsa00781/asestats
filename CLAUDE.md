@@ -139,7 +139,7 @@ asestats/
 │   ├── pregame-optimal-lineup.ts # Pre-game ajánlott kezdőötös: szerepkör-kiosztás, ötös-pontozás lineup-mintával és matchup-igénnyel (H34)
 │   ├── pregame-scouting.ts
 │   ├── run-script.ts           # Közös spawn wrapper a scraping route-okhoz
-│   ├── season-comparison-helpers.ts # A SeasonComparison és kiszervezett moduljai közös segédei (név-kulcs, kerekítés, MM:SS, clamp, átlag / szórás, `formatNullableNumber`, `GamePlayerStatRow`)
+│   ├── season-comparison-helpers.ts # A SeasonComparison és kiszervezett moduljai közös segédei (név-kulcs, kerekítés (`roundValue`, nem véges értékre 0-t adó `round`), MM:SS, clamp, átlag / szórás, `formatNullableNumber`, `GamePlayerStatRow`)
 │   ├── season-raw-stats.ts     # PlayerStats / meccssorok → RawPlayerSeasonStat, csapat TeamSeasonStat keretlistával, VAL-fallback (H34)
 │   ├── season-tables.ts
 │   ├── shot-profile.ts         # Dobás-esemény sorok → pontok, zónánkénti dobásprofil, lefedett meccsek (H34)
@@ -155,7 +155,7 @@ asestats/
 │   ├── terminology.ts
 │   └── utils.ts                # cn() utility (clsx + tailwind-merge)
 ├── hooks/                      # Kiszervezett adatlekérési hookok
-│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel
+│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel, usePlayerSeasonModel
 │   ├── useGameData.ts
 │   └── useFilterData.ts
 ├── migrations/                 # SQL migrációs fájlok – csak Supabase SQL Editorban futtatni

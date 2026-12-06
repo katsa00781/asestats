@@ -89,3 +89,13 @@ export function ThresholdTooltip({ content }: { content: string }) {
     </UiTooltip>
   );
 }
+
+/** A képesség-pontszámok magyar címkéi (H34/F4d – a SeasonComparison-ből áthelyezve). */
+export const SKILL_LABELS_HU: Record<string, string> = {
+  scoring: 'Pontszerzés',
+  shooting: 'Dobás',
+  playmaking: 'Játéképítés',
+  rebounding: 'Lepattanózás',
+  defense: 'Védekezés',
+  efficiency: 'Hatékonyság',
+};
