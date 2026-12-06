@@ -144,3 +144,53 @@ export const formatNullableNumber = (value: number | null | undefined, digits = 
   if (value === null || value === undefined || !Number.isFinite(value)) return 'n/a';
   return `${Number(value).toFixed(digits)}${suffix}`;
 };
+
+// Kosarstat meccsoldal-kereséshez (H34/F3a): ékezet- és szóköz-normalizálás, dátumváltozatok.
+export const normalizeSearchText = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const toDateSearchVariants = (value: string) => {
+  const variants = new Set<string>();
+  if (!value) return variants;
+
+  variants.add(value);
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return variants;
+
+  const yyyy = String(date.getFullYear());
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+
+  variants.add(`${yyyy}-${mm}-${dd}`);
+  variants.add(`${yyyy}.${mm}.${dd}`);
+  variants.add(`${yyyy}/${mm}/${dd}`);
+  variants.add(`${dd}.${mm}.${yyyy}`);
+  variants.add(`${dd}/${mm}/${yyyy}`);
+
+  return variants;
+};
+
+export const toIsoDateString = (value: string) => {
+  if (!value) return '';
+
+  const trimmed = value.trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+
+  const huMatch = /^(\d{4})\.(\d{2})\.(\d{2})\.?$/.exec(trimmed);
+  if (huMatch) return `${huMatch[1]}-${huMatch[2]}-${huMatch[3]}`;
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return '';
+
+  const yyyy = String(parsed.getFullYear());
+  const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+  const dd = String(parsed.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};

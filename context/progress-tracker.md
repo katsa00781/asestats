@@ -70,7 +70,10 @@ Update this file after every meaningful implementation change.
   F2e (2026-11-18) – a játékos haladó blokkjai a
   `lib/player-advanced-insights.ts`-be (`buildPlayerAdvancedInsights`), unit
   tesztekkel; az exportok és a Játékos tab azonosak – az F2 fázis lezárva
-  (16 134 → 13 895 sor). Nyitva: F3–F5. Részletek: `BACKLOG.md` H34.
+  (16 134 → 13 895 sor). F3a (2026-12-06) – a post-game Kosarstat betöltő
+  effekt és 10 state a `hooks/season-comparison/useKosarstatPostgame.ts` hookba,
+  bájtra azonosan; az exportok és a Post-game tab azonosak (13 895 → 13 058
+  sor). Nyitva: F3b–F3e, F4, F5. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
