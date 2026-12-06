@@ -1,6 +1,6 @@
 // Kosarstat clutch-tábla parser és szezonos aggregálás (csapat- és játékosszint),
 // valamint a post-game PBP kontextus clutch része. A SeasonComparison-ből kiszervezve
-// (H34/F1b), viselkedésváltozás nélkül. Nem @core modul.
+// (H34/F1b), viselkedésváltozás nélkül; a H35 óta a `CSAPAT` összegsor kiszűrve. Nem @core modul.
 import type { NormalizedNameProfile } from '@/lib/season-comparison-helpers';
 import {
   formatSecondsAsMmSs,
@@ -153,7 +153,17 @@ export const parseKosarstatClutchTeamTable = (teamName: string, table: { headers
     const player = String(readCell(idx.player) || '').trim();
     const minutesLabel = String(readCell(idx.min) || '').trim();
     const normalizedPlayer = normalizeKosarstatClutchHeader(player);
-    if (!player || !minutesLabel || normalizedPlayer === 'jatekos' || normalizedPlayer.startsWith('ossz')) return;
+    // A tábla záró sora a csapatösszeg („CSAPAT” / „Összesen” / „Total”) – nem játékos; kihagyása
+    // nélkül a darabszámok és a minta duplázódnának, és az összegsor a top usage listára kerülne (H35).
+    // A szűrés a @core `lib/kosarstat-clutch-parse.ts`-ével azonos.
+    if (
+      !player ||
+      !minutesLabel ||
+      normalizedPlayer === 'jatekos' ||
+      normalizedPlayer === 'csapat' ||
+      normalizedPlayer === 'total' ||
+      normalizedPlayer.startsWith('ossz')
+    ) return;
 
     const seconds = parseMmSsToSeconds(minutesLabel);
     const points = parseSignedNumber(readCell(idx.pts)) ?? 0;

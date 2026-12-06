@@ -142,11 +142,14 @@ Update this file after every meaningful implementation change.
   dobástérkép, játékos-elemzés), bájtra azonosan; a fő kimenet és a post-game
   narratíva-minta azonos (2 775 → 916 sor). Az F5 lezárva. A `usePregameModel.ts`
   (1 739 sor) nem bomlik tovább (felhasználói döntés, 2026-12-06) – a H34 KÉSZ.
-  Következik: H35. Részletek: `BACKLOG.md` H34.
-- **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
-  sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
-  usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
-  (felhasználói döntés, 2026-11-17). Részletek: `BACKLOG.md` H35.
+  Részletek: `BACKLOG.md` H34.
+- **H35 – KÉSZ (2026-12-06):** a `lib/kosarstat-clutch-context.ts` clutch-parsere
+  kiszűri a tábla `CSAPAT` / „Összesen” / „Total” összegsorát (a @core
+  `kosarstat-clutch-parse.ts`-ével azonos szűrés). Korábban a clutch pontok /
+  labdaeladások / minta duplán számítottak, a „CSAPAT” a top usage listán állt,
+  a játékos clutch USG% a felére esett. DEAC – ASE mintán most 13 – 8, 05:00,
+  Benke USG 30%. A mobil a helyes @core parsert használja – jegyzet nem kell.
+  Nyitva: böngészős ellenőrzés. Részletek: `BACKLOG.md` H35.
 - **H33 – Post-game negyedenkénti bontás (2026-11-16):** új „Negyedenkénti
   bontás” kártya a Post-game jelentésben – periódusonként (N1–N4, H1…) csapat-
   és játékos-box score a Kosarstat eseménylistából (`lib/kosarstat-quarter-box.ts`,

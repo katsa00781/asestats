@@ -58,24 +58,54 @@ test('Arány-mutatók: ORtg / DRtg / TOV% / FT-ráta a birtoklásbecslésből', 
   assert.equal(GAME.clutch.available, true);
 });
 
-// ISMERT HIBA (H35, a refaktor előtt is így volt): a `CSAPAT` összesítő sor játékosként számít, ezért a
-// darabszámok és a minta duplázódnak, a „CSAPAT” a top usage listára kerül. A H34 viselkedésváltozás nélküli
-// refaktor, ezért ez a teszt a mostani kimenetet rögzíti; a H35 javításakor a helyes értékekre kell átírni
-// (ASE 13 – DEAC 8, minta 05:00, top usage: Benke / Halmai 0,3).
-test('Jellemző teszt – ismert hiba (H35): a CSAPAT sor duplázza a darabszámokat', () => {
+// H35: a tábla záró `CSAPAT` sora csapatösszeg, nem játékos – a javítás előtt duplázta a darabszámokat és a
+// mintát (26 – 16, 25:00), és a „CSAPAT” 0,5-del a top usage lista élére került.
+test('CSAPAT összegsor: nem játékos, a darabszámok és a minta a valós utolsó 5 perc', () => {
   assert.ok(GAME);
-  assert.ok(GAME.ownTeam.players.some(player => player.player === 'CSAPAT'));
-  assert.equal(GAME.clutch.ownPoints, 26);
-  assert.equal(GAME.clutch.oppPoints, 16);
-  assert.equal(GAME.clutch.diff, 10);
-  assert.equal(GAME.clutch.ownTurnovers, 4);
-  assert.equal(GAME.clutch.sampleSize, 1500);
-  assert.equal(GAME.clutch.sampleLabel, '25:00');
+  assert.ok(!GAME.ownTeam.players.some(player => player.player === 'CSAPAT'));
+  assert.ok(!GAME.oppTeam.players.some(player => player.player === 'CSAPAT'));
+  assert.equal(GAME.clutch.ownPoints, 13);
+  assert.equal(GAME.clutch.oppPoints, 8);
+  assert.equal(GAME.clutch.diff, 5);
+  assert.equal(GAME.clutch.ownTurnovers, 2);
+  assert.equal(GAME.clutch.oppTurnovers, 0);
+  assert.equal(GAME.clutch.sampleSize, 300);
+  assert.equal(GAME.clutch.sampleLabel, '05:00');
+  // ASE usage-bázis: Benke 3, Chandler 2, Young 2, Halmai 1 + 2 TOV = 3 → összesen 10.
   assert.deepEqual(GAME.clutch.topUsageClosers, [
-    { player: 'CSAPAT', usageShare: 0.5 },
-    { player: 'BENKE Szilárd', usageShare: 0.15 },
-    { player: 'HALMAI Dániel', usageShare: 0.15 },
+    { player: 'BENKE Szilárd', usageShare: 0.3 },
+    { player: 'HALMAI Dániel', usageShare: 0.3 },
+    { player: 'Jay Jay CHANDLER', usageShare: 0.2 },
   ]);
+});
+
+test('CSAPAT összegsor: a játékosok összege egyezik a tábla CSAPAT sorával', () => {
+  assert.ok(GAME);
+  // A fixture CSAPAT sorai: ASE PTS 13, FGA 8, AST 3, TOV 2, DRB 5, ORB 0; DEAC PTS 8, FGA 11, FTA 5, DRB 2, ORB 3.
+  const own = GAME.ownTeam.totals;
+  assert.deepEqual(
+    [own.points, own.fgAtt, own.ftAtt, own.assists, own.turnovers, own.drb, own.orb, own.trb],
+    [13, 8, 0, 3, 2, 5, 0, 5]
+  );
+  const opp = GAME.oppTeam.totals;
+  assert.deepEqual(
+    [opp.points, opp.fgAtt, opp.ftAtt, opp.assists, opp.turnovers, opp.drb, opp.orb, opp.trb],
+    [8, 11, 5, 0, 0, 2, 3, 5]
+  );
+});
+
+test('Összegsor-változatok: „Összesen” és „Total” sem játékos', () => {
+  const ownTable = TABLES[7];
+  const variants = ['Összesen', 'Total'].map(label => ({
+    ...ownTable,
+    rows: ownTable.rows.map(row => (Array.isArray(row) && row[0] === 'CSAPAT' ? [label, ...row.slice(1)] : row)),
+  }));
+  variants.forEach(table => {
+    const game = parseKosarstatClutchGame([...TABLES.slice(0, 7), table], META, 'away', 'Atomerőmű SE');
+    assert.ok(game);
+    assert.equal(game.clutch.ownPoints, 13);
+    assert.equal(game.ownTeam.players.length, 6);
+  });
 });
 
 test('Post-game PBP kontextus: a clutch rész a meccs-parserből', () => {
@@ -108,8 +138,8 @@ test('Játékos clutch-kontextus: illesztés névprofillal, kevés meccsnél nin
   assert.equal(benke.confidence, 'alacsony');
   assert.equal(benke.roleNote, null);
   assert.match(benke.sampleWarning ?? '', /^Kevés adat: 1 clutch meccs/);
-  // A usage% nevezője a (H35 miatt duplázott) csapat-bázis: 3 / 20.
-  assert.equal(benke.usagePct, 15);
+  // A usage% nevezője a csapat-bázis a CSAPAT összegsor nélkül: 3 / 10 (a H35 előtt duplázva 3 / 20 = 15%).
+  assert.equal(benke.usagePct, 30);
 
   const nobody = buildAggregatedKosarstatPlayerClutchContext([GAME], [buildNormalizedNameProfile('Nem Létező')]);
   assert.equal(nobody.games, 0);
