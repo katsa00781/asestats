@@ -140,9 +140,9 @@ Update this file after every meaningful implementation change.
   F5e (2026-12-06) – a Post-game fül a `PostgameSection.tsx`-be, a riport-nézet
   a `PostgameReportView.tsx`-be és 4 alpanelbe (Kosarstat-flow, lineup-böngésző,
   dobástérkép, játékos-elemzés), bájtra azonosan; a fő kimenet és a post-game
-  narratíva-minta azonos (2 775 → 916 sor). Az F5 lezárva. Nyitott döntés a
-  H34 lezárása előtt: a `usePregameModel.ts` (1 739 sor) bontása. Részletek:
-  `BACKLOG.md` H34.
+  narratíva-minta azonos (2 775 → 916 sor). Az F5 lezárva. A `usePregameModel.ts`
+  (1 739 sor) nem bomlik tovább (felhasználói döntés, 2026-12-06) – a H34 KÉSZ.
+  Következik: H35. Részletek: `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
