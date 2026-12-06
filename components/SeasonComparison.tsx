@@ -58,6 +58,7 @@ import {
   usePostgameShotContext,
   useTeamOpponentSeasonShots,
 } from '@/hooks/season-comparison/useSeasonShots';
+import { useProjectionInputs } from '@/hooks/season-comparison/useProjectionInputs';
 import {
   BASELINE_RISK_SCENARIO_TITLE,
   CONFIDENCE_LABELS,
@@ -103,7 +104,6 @@ import type {
   PlayoffProjectionResult,
   ProjectionRow,
   ProjectionUpcomingGame,
-  StandingsSnapshotRow,
 } from '@/lib/playoff-projection';
 import { buildPlayoffProjection, buildProjectionStrengthByTeamKey } from '@/lib/playoff-projection';
 import {
@@ -172,14 +172,6 @@ type SeasonComparisonProps = {
   currentTeamId: string | null;
   games: TeamGame[];
   playerGameStats: GamePlayerStatRow[];
-};
-
-type SeasonFixture = {
-  id: string;
-  home_team_id: string;
-  away_team_id: string;
-  game_date: string;
-  status: string;
 };
 
 const POSITION_LABELS: Record<Position, string> = {
@@ -457,19 +449,6 @@ export function SeasonComparison({
   const [selectedPostgameFactor, setSelectedPostgameFactor] = useState<string | null>(null);
   const [selectedPostgameZone, setSelectedPostgameZone] = useState<'rim' | 'paint' | 'mid' | 'corner3' | 'aboveBreak3' | null>(null);
   const [selectedTrendPlayerId, setSelectedTrendPlayerId] = useState<string>('');
-  const [standingsSnapshot, setStandingsSnapshot] = useState<StandingsSnapshotRow[]>([]);
-  const [seasonFixtures, setSeasonFixtures] = useState<SeasonFixture[]>([]);
-  const [seasonPlayedFixtures, setSeasonPlayedFixtures] = useState<
-    Array<{
-      home_team_id: string;
-      away_team_id: string;
-      game_date: string;
-      home_score: number | null;
-      away_score: number | null;
-      status: string;
-    }>
-  >([]);
-  const [usedLegacyStandingsFallback, setUsedLegacyStandingsFallback] = useState(false);
   const [projectionScenario, setProjectionScenario] = useState<'baseline' | 'form' | 'upset'>('baseline');
   const [whatIfHomeAdvantageDelta, setWhatIfHomeAdvantageDelta] = useState(0);
   const [whatIfLogisticDelta, setWhatIfLogisticDelta] = useState(0);
@@ -740,96 +719,12 @@ export function SeasonComparison({
 
   const leagueSeasonShotRows = useLeagueSeasonShots({ resolvedSeasonId });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadProjectionInputs = async () => {
-      if (!resolvedSeasonId) {
-        if (!cancelled) {
-          setStandingsSnapshot([]);
-          setSeasonFixtures([]);
-          setSeasonPlayedFixtures([]);
-        }
-        return;
-      }
-
-      try {
-        const [{ data: standingsData }, { data: fixturesData }, { data: playedFixturesData }] = await Promise.all([
-          supabase
-            .from('standings')
-            .select('data')
-            .eq('season_id', resolvedSeasonId)
-            .order('matchday', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
-          supabase
-            .from('league_fixtures')
-            .select('id, home_team_id, away_team_id, game_date, status')
-            .eq('season_id', resolvedSeasonId)
-            .in('status', ['scheduled', 'postponed']),
-          supabase
-            .from('league_fixtures')
-            .select('home_team_id, away_team_id, game_date, home_score, away_score, status')
-            .eq('season_id', resolvedSeasonId)
-            .eq('status', 'played')
-            .order('game_date', { ascending: false }),
-        ]);
-
-        if (cancelled) return;
-
-        let rows = Array.isArray(standingsData?.data)
-          ? (standingsData?.data as StandingsSnapshotRow[])
-          : [];
-        let usedLegacyFallback = false;
-
-        if (rows.length === 0) {
-          const { data: legacyStandingsData } = await supabase
-            .from('standings')
-            .select('data')
-            .is('season_id', null)
-            .order('matchday', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          const legacyRows = Array.isArray(legacyStandingsData?.data)
-            ? (legacyStandingsData?.data as StandingsSnapshotRow[])
-            : [];
-
-          if (legacyRows.length > 0) {
-            rows = legacyRows;
-            usedLegacyFallback = true;
-          }
-        }
-
-        setStandingsSnapshot(rows);
-        setSeasonFixtures((fixturesData || []) as SeasonFixture[]);
-        setSeasonPlayedFixtures((playedFixturesData || []) as Array<{
-          home_team_id: string;
-          away_team_id: string;
-          game_date: string;
-          home_score: number | null;
-          away_score: number | null;
-          status: string;
-        }>);
-        setUsedLegacyStandingsFallback(usedLegacyFallback);
-      } catch {
-        if (!cancelled) {
-          setStandingsSnapshot([]);
-          setSeasonFixtures([]);
-          setSeasonPlayedFixtures([]);
-          setUsedLegacyStandingsFallback(false);
-        }
-      }
-    };
-
-    loadProjectionInputs();
-    const refreshHandle = window.setInterval(loadProjectionInputs, 120000);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(refreshHandle);
-    };
-  }, [resolvedSeasonId]);
+  const {
+    standingsSnapshot,
+    seasonFixtures,
+    seasonPlayedFixtures,
+    usedLegacyStandingsFallback,
+  } = useProjectionInputs({ resolvedSeasonId });
 
   const league = useMemo(() => {
     const seasonName = allSeasons.find(season => String(season.id) === String(resolvedSeasonId))?.name;
