@@ -127,6 +127,7 @@ asestats/
 │   ├── player-advanced-insights.ts # Játékos haladó blokkjai: dobásminőség, clutch, on/off, szerepkör, stabilitás, matchup, terhelés, verdiktek – nem @core (H34)
 │   ├── player-analysis.ts
 │   ├── player-postgame.ts
+│   ├── player-trend-rows.ts    # Játékos meccsenkénti TS% / USG% / VAL/36 trendsorai (trendkártya + post-game export) – nem @core (H34)
 │   ├── player-stat-mapping.ts  # SupabasePlayerStat típus + PlayerStats mapping (egyetlen példány)
 │   ├── positions.ts
 │   ├── postgame-lineup-export.ts # Post-game export ötös-modellje (ötösök, on/off, párosok, hármasok a Kosarstat lineupból)
@@ -154,7 +155,7 @@ asestats/
 │   ├── terminology.ts
 │   └── utils.ts                # cn() utility (clsx + tailwind-merge)
 ├── hooks/                      # Kiszervezett adatlekérési hookok
-│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel
+│   ├── season-comparison/      # A SeasonComparison betöltő / modell-hookjai (H34/F3–F4): useKosarstatPostgame, useSeasonKosarstatContext, useSeasonShots, useProjectionInputs, useTextReportLoaders, useProjectionModel, usePregameModel, usePostgameModel
 │   ├── useGameData.ts
 │   └── useFilterData.ts
 ├── migrations/                 # SQL migrációs fájlok – csak Supabase SQL Editorban futtatni

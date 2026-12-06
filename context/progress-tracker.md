@@ -96,7 +96,13 @@ Update this file after every meaningful implementation change.
   opciók, H2H / történeti snapshot, a teljes pregame blokk) a
   `hooks/season-comparison/usePregameModel.ts` hookba, bájtra azonosan; az
   exportok, a tabok és egy pre-game interakciós export azonos (11 286 → 9 764
-  sor). Nyitva: F4c–F4e, F5. Részletek: `BACKLOG.md` H34.
+  sor).
+  F4c (2026-12-06) – a Post-game modell (a fül state-jei, lineup-reset, meccs-
+  dobáspontok, a teljes post-game blokk) a `hooks/season-comparison/usePostgameModel.ts`
+  hookba, a közös játékos-trendsorok az új `lib/player-trend-rows.ts`-be (unit
+  teszttel), bájtra azonosan; az exportok, a tabok és pre-/post-game interakciós
+  állapotok azonosak (9 764 → 9 180 sor). Nyitva: F4d–F4e, F5. Részletek:
+  `BACKLOG.md` H34.
 - **H35 – nyitott lelet (2026-11-17):** a Kosarstat clutch-parser a `CSAPAT`
   sort játékosként számolja (clutch pontok / minta duplán, „CSAPAT” a top
   usage listán, játékos clutch USG% felezve). Ütemezés: a H34 lezárása után
